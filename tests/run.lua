@@ -19,7 +19,9 @@ function clock()
     c.live = c.live + 1
     assert(c.live == 1)
     return {
-      start = function(_, _, interval, fn)
+      start = function(_, delay, interval, fn)
+        c.delay = delay
+        c.due = c.time + delay
         c.interval = interval
         c.tick = fn
       end,

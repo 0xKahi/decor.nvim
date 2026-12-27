@@ -1,3 +1,5 @@
+local motion = require('lazy-windows.animate')
+local scroll = require('lazy-windows.scroll')
 local view = require('lazy-windows.scroll.view')
 local f = vim.fn
 local function reference(key, n)
@@ -19,6 +21,9 @@ local function reference(key, n)
   return f.winsaveview()
 end
 test('native destinations', function()
+  require('lazy-windows').setup({ windows = { enable = false } })
+  local c = clock()
+  motion.clock = c
   for _, len in ipairs({ 500, 5 }) do
     if len == 5 then
       vim.api.nvim_buf_set_lines(0, 5, -1, false, {})
@@ -36,19 +41,21 @@ test('native destinations', function()
             })
             local from = f.winsaveview()
             local expected = reference(key, n)
-            local scroll = vim.wo.scroll
+            local value = vim.wo.scroll
             f.winrestview(from)
             vim.wo.scroll = 7
-            eq(view.destination(#key == 1 and '<C-' .. key .. '>' or key, n), expected)
-            eq(vim.wo.scroll, scroll)
+            scroll.move(#key == 1 and '<C-' .. key .. '>' or key, n)
+            c.advance(90)
+            c.advance(10000)
+            eq(f.winsaveview(), expected)
+            eq(c.live, 0)
+            eq(vim.wo.scroll, value)
           end
         end
       end
     end
   end
 end)
-local motion = require('lazy-windows.animate')
-local scroll = require('lazy-windows.scroll')
 test('bounded frames', function()
   require('lazy-windows').setup({ windows = { enable = false } })
   local c = clock()
@@ -90,6 +97,89 @@ test('bounded frames', function()
   )
   check(true)
 end)
+test('scrolloff does not consume repeat budget at either boundary', function()
+  require('lazy-windows').setup({ windows = { enable = false } })
+  local c = clock()
+  motion.clock = c
+  vim.o.scrolloff = 8
+  vim.wo.scroll = 20
+  for _, key in ipairs({ 'D', 'U', 'E', 'Y', 'F', 'B' }) do
+    vim.cmd('normal! ' .. (key:match('[DEF]') and 'gg' or 'G'))
+    local start = f.winsaveview()
+    reference(key, 0)
+    local expected = reference(key, 0)
+    f.winrestview(start)
+    for _ = 1, 3 do
+      scroll.move('<C-' .. key .. '>', 0)
+    end
+    eq(motion.current().to, expected)
+    c.advance(2000)
+    eq(f.winsaveview(), expected)
+    eq(c.live, 0)
+  end
+end)
+
+test('unsafe repeat segment finishes immediately', function()
+  require('lazy-windows').setup({ windows = { enable = false } })
+  local c = clock()
+  motion.clock = c
+  vim.wo.scroll = 20
+  vim.cmd('66,70fold')
+  local start = f.winsaveview()
+  reference('D', 0)
+  local expected = reference('D', 0)
+  f.winrestview(start)
+  scroll.move('<C-D>', 0)
+  eq(c.live, 1)
+  scroll.move('<C-D>', 0)
+  eq(c.live, 0)
+  eq(f.winsaveview(), expected)
+end)
+
+test('continuous held input', function()
+  local p = require('lazy-windows')
+  for _, limit in ipairs({ 0, -1, 1.5, true, '2', math.huge }) do
+    eq(pcall(p.setup, { smooth_scroll = { repeat_limit = limit } }), false)
+  end
+  vim.api.nvim_buf_set_lines(0, 0, -1, false, vim.split(('long line\n'):rep(2000), '\n'))
+  for _, limit in ipairs({ 2, false }) do
+    for _, rate in ipairs({ 33, 15 }) do
+      p.setup({ windows = { enable = false }, smooth_scroll = { repeat_limit = limit } })
+      local c = clock()
+      motion.clock = c
+      vim.wo.scroll = 24
+      f.winrestview({ lnum = 120, topline = 100 })
+      local count = rate == 33 and 15 or 30
+      local job
+      for i = 1, count do
+        if i > 1 then
+          c.advance(rate)
+        end
+        local before = f.line('w0')
+        scroll.move('<C-D>', 0)
+        if i == 1 then
+          job = motion.current()
+        else
+          assert(job == motion.current())
+          eq(f.line('w0'), before)
+        end
+        if i == 2 then
+          eq(job.to.topline, 148)
+        end
+        if limit then
+          assert(job.to.topline - f.line('w0') <= 48)
+        end
+      end
+      assert(f.line('w0') > 130)
+      while c.live > 0 do
+        local prev = f.line('w0')
+        c.advance(c.delay)
+        eq(f.line('w0'), prev + 1)
+      end
+      eq(f.line('w0'), limit and job.to.topline or 100 + count * 24)
+    end
+  end
+end)
 local function feed(keys)
   vim.api.nvim_feedkeys(vim.keycode(keys), 'xt', false)
 end
@@ -119,6 +209,36 @@ test('visual and local mappings', function()
   feed('qq<C-E>q')
   eq(motion.current(), nil)
 end)
+test('counted lead, mixed motions and reversal', function()
+  require('lazy-windows').setup({ windows = { enable = false } })
+  local c = clock()
+  motion.clock = c
+  f.winrestview({ lnum = 120, topline = 100 })
+  scroll.move('<C-D>', 10)
+  c.tick()
+  scroll.move('<C-D>', 15)
+  eq(vim.wo.scroll, 15)
+  local counted = motion.current().to
+  eq(counted.topline, 125)
+  vim.wo.scroll = 4
+  scroll.move('<C-D>', 0)
+  eq(motion.current().to, counted)
+  c.advance(250)
+  eq(f.winsaveview(), counted)
+  scroll.move('<C-D>', 0)
+  vim.wo.scroll = 8
+  scroll.move('<C-D>', 0)
+  eq(motion.current().to.topline, 137)
+  scroll.move('<C-E>', 6)
+  eq(motion.current().to.topline, 143)
+  c.tick()
+  local visible = f.line('w0')
+  scroll.move('<C-U>', 0)
+  eq(f.line('w0'), visible - 1)
+  c.advance(250)
+  eq(f.line('w0'), visible - 8)
+  eq(c.live, 0)
+end)
 test('held keys and cancellation', function()
   local function globals()
     return { vim.o.guicursor, vim.o.eventignore, vim.o.virtualedit }
@@ -134,7 +254,7 @@ test('held keys and cancellation', function()
   local goal = reference('D', 0)
   f.winrestview(start)
   feed('3<C-D><C-D>')
-  c.advance(300)
+  c.advance(1000)
   eq(f.winsaveview(), goal)
   feed('<C-D>')
   c.advance(100)
@@ -142,7 +262,7 @@ test('held keys and cancellation', function()
   local reverse = reference('U', 0)
   f.winrestview(visible)
   feed('<C-U>')
-  eq(f.winsaveview(), visible)
+  eq(f.winsaveview().topline, visible.topline - 1)
   c.advance(300)
   eq(f.winsaveview(), reverse)
   feed('<C-D>')

@@ -139,6 +139,42 @@ test('focus retargets from live zoom', function()
     vim.cmd('wincmd h')
   end
 end)
+test('rapid focus replaces queued frames from visible geometry', function()
+  vim.cmd('vnew | setlocal ft=side | vertical resize 21')
+  local side = a.nvim_get_current_win()
+  vim.cmd('wincmd l | vsplit | split')
+  local c, motion = clock(), require('lazy-windows.animate')
+  motion.clock = c
+  p.setup({ windows = { ignore = { filetype = { 'side' } } } })
+  local initial = sizes()
+  action('z')
+  c.advance(267)
+  eq(sizes()[side].w, 21)
+  action('z')
+  c.advance(300)
+  eq(sizes(), initial)
+  for _, dir in ipairs({ 'l', 'h', 'l' }) do
+    local prev = motion.current()
+    if prev then
+      c.tick()
+      prev.apply = function()
+        error('superseded focus wrote geometry')
+      end
+    end
+    vim.cmd('wincmd ' .. dir)
+    local width = vim.fn.winwidth(0)
+    flush()
+    eq(motion.current().steps, math.abs(85 - width))
+    eq(c.live, 1)
+    c.advance(100)
+    eq(sizes()[side].w, 21)
+  end
+  c.advance(300)
+  eq(vim.fn.winwidth(0), 85)
+  eq(sizes()[side].w, 21)
+  eq(c.live, 0)
+end)
+
 test('sidebar survives focus and equalization', function()
   vim.cmd('vnew | setlocal ft=side nowinfixwidth | vertical resize 21')
   local side = a.nvim_get_current_win()

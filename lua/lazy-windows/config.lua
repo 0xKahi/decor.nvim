@@ -14,6 +14,9 @@ return function(opts)
     },
     smooth_scroll = {
       enable = true,
+      repeat_limit = 2,
+      hide_cursor = false,
+      ignored_events = {},
       keymaps = {
         half_page_down = '<C-d>',
         half_page_up = '<C-u>',
@@ -27,7 +30,7 @@ return function(opts)
       },
       animation = {
         enable = true,
-        fps = 60,
+        fps = 120,
         easing = 'linear',
         duration = { half_page = 250, page = 450, scroll = 100 },
       },
@@ -39,6 +42,17 @@ return function(opts)
     local fps = feature.animation.fps
     assert(type(fps) == 'number' and fps > 0 and fps < math.huge, 'animation.fps must be positive and finite')
   end
+  assert(type(c.smooth_scroll.hide_cursor) == 'boolean', 'hide_cursor must be boolean')
+  local events = c.smooth_scroll.ignored_events
+  assert(type(events) == 'table' and vim.islist(events), 'ignored_events must be a list')
+  for _, event in ipairs(events) do
+    assert(event == 'WinScrolled' or event == 'CursorMoved', 'ignored_events supports only WinScrolled and CursorMoved')
+  end
+  local limit = c.smooth_scroll.repeat_limit
+  assert(
+    limit == false or (type(limit) == 'number' and limit > 0 and limit % 1 == 0),
+    'repeat_limit must be a positive integer or false'
+  )
   local ignore = c.windows.ignore
   for k, list in pairs(ignore) do
     ignore[k] = {}

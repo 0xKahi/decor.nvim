@@ -51,6 +51,29 @@ function M.safe(x, y)
   end
   return true
 end
+-- Use native scrolling on uniform paths. Scrolloff can move the cursor
+-- independently, so check the resulting view even after a cursor correction.
+function M.apply(from, to, t)
+  local target = M.interpolate(from, to, t)
+  local rows = to.topline - from.topline
+  local lines = to.lnum - from.lnum
+  if rows ~= 0 and (lines == rows or lines == 0) then
+    local f = vim.fn
+    local delta = target.topline - f.line('w0')
+    if delta ~= 0 then
+      local key = delta > 0 and '<C-E>' or '<C-Y>'
+      vim.cmd.normal({ args = { math.abs(delta) .. vim.keycode(key) }, bang = true })
+    end
+    if f.line('.') ~= target.lnum or f.col('.') ~= target.col + 1 then
+      f.cursor({ target.lnum, target.col + 1, target.coladd, target.curswant + 1 })
+    end
+    if vim.deep_equal(f.winsaveview(), target) then
+      return
+    end
+  end
+  vim.fn.winrestview(target)
+end
+
 function M.interpolate(x, y, t)
   if t == 1 then
     return y

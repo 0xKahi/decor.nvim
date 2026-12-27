@@ -22,6 +22,13 @@ test('real constraints', function()
     eq(l.snapshot(opts).sizes, mid.sizes)
     c.advance(310)
     eq(l.snapshot(opts).sizes, s.sizes)
+    -- Reach the rounded endpoint before the deadline, including the
+    -- correction pass for siblings moved by later boundary writes.
+    resize(s, target, 300)
+    c.advance(267)
+    eq(c.live, 0)
+    eq(l.snapshot(opts).sizes, target)
+    resize(l.snapshot(opts), s.sizes, 0)
     resize(s, target, 0)
     eq(l.snapshot(opts).sizes, target)
     eq(target[side].w, 15)

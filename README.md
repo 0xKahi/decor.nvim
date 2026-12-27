@@ -36,6 +36,9 @@ return {
     },
     smooth_scroll = {
       enable = true,
+      repeat_limit = 2,
+      hide_cursor = false,
+      ignored_events = {},
       keymaps = {
         half_page_down = '<C-d>',
         half_page_up = '<C-u>',
@@ -49,7 +52,7 @@ return {
       },
       animation = {
         enable = true,
-        fps = 60,
+        fps = 120,
         easing = 'linear',
         duration = { half_page = 250, page = 450, scroll = 100 },
       },
@@ -89,6 +92,14 @@ finite fps and either `linear` or `in_out_sine` easing, sharing one timer.
 
 ## Splits
 
+Window animations sample one frame ahead on dispatch. With the defaults
+(300 ms, 60 fps, `in_out_sine`), a 100-cell resize moves one cell immediately;
+a two-cell resize waits until the eased distance rounds to a cell. Duration
+is a deadline, not a minimum: the first sample that rounds to the target
+finishes the resize. A move shorter than one frame finishes immediately.
+If Neovim is busy, the next update skips missed frames and commits the exact
+layout if the deadline has passed.
+
 Normal-mode Ctrl-W z toggles both axes, Ctrl-W _ height, Ctrl-W | width,
 and Ctrl-W = clears zoom and equalizes. Zoom is tab-local. A new editor focus
 restores the original layout before applying autowidth. A changed split tree
@@ -112,10 +123,41 @@ Normal and Visual modes, with buffer-local mappings taking precedence:
 - zt, zz and zb use native counts and placement. Time scales with distance
   relative to a half page.
 
-Repeated input accumulates; reversing starts from the visible view. Visual
+Plain ranges use checked native viewport increments. Nonuniform cursor
+and viewport movement uses bounded view interpolation; drift is corrected
+against the native destination. Scrolling starts immediately and defaults
+to a 120 fps ceiling (set `smooth_scroll.animation.fps = 60` for the old cap).
+
+**Repeat behavior change:** identical uncounted directional presses keep
+the running clock. Up to two motions can be pending by default; further
+presses that would exceed the limit are ignored. Set
+`smooth_scroll.repeat_limit` to a positive integer or `false` for the old
+uncapped accumulation. Explicit counts always extend a same-direction
+destination in full, even beyond the limit. Later repeats cannot shorten it.
+Changing direction discards the pending destination. Reversing starts from the visible view. Visual
 selections and macros move immediately. Bound windows, diff, filler, wrapped
 or folded ranges, partial lines and probes over 512 rows may skip animation.
 Command windows, prompts and terminals use native motions.
+
+### Optional performance preset
+
+For expensive highlighting, try this preset and compare it with the defaults:
+
+```lua
+require('lazy-windows').setup({
+  smooth_scroll = {
+    hide_cursor = true,
+    ignored_events = { 'WinScrolled', 'CursorMoved' },
+  },
+})
+```
+
+Both settings are independent and global during animated scrolling. Cursor
+hiding depends on UI support for the transparent cursor highlight. Ignored
+events affect plugins in **all buffers** and aren't replayed; decorations
+may stay stale until the next movement. Only the two events above are
+supported. Set `hide_cursor = false` or `ignored_events = {}` to opt out
+individually. Scrolling restores its own changes and never sets `virtualedit`.
 
 ## Migration and rollback
 
