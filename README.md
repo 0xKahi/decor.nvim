@@ -1,7 +1,18 @@
 # decor.nvim
 
-Animated splits and scrolling for Neovim 0.13+. No dependencies.
-With lazy.nvim, this enables both features and all thirteen default shortcuts:
+Decor automatically widens the focused split, lets you toggle a maximized view,
+and animates scrolling with familiar Neovim keys. You can use either feature
+on its own.
+
+**Requires Neovim 0.13+**. No external dependencies.
+
+## Installation
+
+Decor is a combined fork of [windows.nvim](https://github.com/anuvyklack/windows.nvim)
+and [neoscroll.nvim](https://github.com/karb94/neoscroll.nvim). If you're
+switching from either plugin, [disable it and its mappings first](#migration).
+
+### lazy.nvim
 
 ```lua
 return {
@@ -11,137 +22,165 @@ return {
 }
 ```
 
-Load earlier if you want resizing before the first file event. No separate
-`keys` declaration is needed. Without lazy.nvim, put the repository on
-runtimepath and call `require('decor').setup()`.
+Decor installs its own mappings. You don't need a `keys` table. To enable
+resizing at startup, replace `event` with `lazy = false`.
 
-## Full lazy.nvim defaults
+### Other plugin managers
+
+Add the plugin to Neovim's runtime path, then call:
 
 ```lua
-return {
-  '0xKahi/decor.nvim',
-  event = { 'BufReadPre', 'BufNewFile' },
-  opts = {
-    windows = {
-      enable = true,
-      keymaps = {
-        maximize = '<C-w>z',
-        maximize_vertically = '<C-w>_',
-        maximize_horizontally = '<C-w>|',
-        equalize = '<C-w>=',
-      },
-      autowidth = { enable = true, padding = 5, filetype = { help = 3 } },
-      ignore = { buftype = {}, filetype = {} },
-      animation = { enable = true, duration = 300, fps = 60, easing = 'in_out_sine' },
-    },
-    smooth_scroll = {
-      enable = true,
-      repeat_limit = 2,
-      hide_cursor = false,
-      ignored_events = {},
-      keymaps = {
-        half_page_down = '<C-d>',
-        half_page_up = '<C-u>',
-        page_down = '<C-f>',
-        page_up = '<C-b>',
-        scroll_down = '<C-e>',
-        scroll_up = '<C-y>',
-        top = 'zt',
-        center = 'zz',
-        bottom = 'zb',
-      },
-      animation = {
-        enable = true,
-        fps = 120,
-        easing = 'linear',
-        duration = { half_page = 250, page = 450, scroll = 100 },
-      },
-    },
-  },
-}
+require('decor').setup()
 ```
 
-## Partial overrides
+## Default keymaps
 
-Use this table as lazy.nvim's `opts` or pass it to setup as shown:
+### Splits · Normal mode
+
+| Key | Action | `windows.keymaps` field |
+| --- | --- | --- |
+| `<C-w>z` | Toggle maximized width and height | `maximize` |
+| `<C-w>_` | Toggle maximum height | `maximize_vertically` |
+| `<C-w>\|` | Toggle maximum width | `maximize_horizontally` |
+| `<C-w>=` | Clear zoom and equalize splits | `equalize` |
+
+Try `<C-w>z` twice to maximize a split and restore its previous size. Decor
+tracks zoom per tab. Focusing another editor split restores the layout before
+applying automatic width adjustments. Changing the split tree or resizing the
+editor invalidates the saved layout.
+
+### Scrolling · Normal and Visual modes
+
+| Keys | Action | `smooth_scroll.keymaps` fields |
+| --- | --- | --- |
+| `<C-d>` / `<C-u>` | Half a page down / up | `half_page_down` / `half_page_up` |
+| `<C-f>` / `<C-b>` | A full window down / up | `page_down` / `page_up` |
+| `<C-e>` / `<C-y>` | 10% of the visible text height down / up | `scroll_down` / `scroll_up` |
+| `zt` / `zz` / `zb` | Place the cursor line at the top / center / bottom | `top` / `center` / `bottom` |
+
+**Unlike native Neovim, `<C-e>` and `<C-y>` scroll more than one line in
+most windows.** Decor rounds down to the nearest whole row, with a minimum
+of one. In a 40-row window, `<C-e>` moves four rows and `5<C-e>` moves five.
+
+Counts on half-page motions update Neovim's `'scroll'` option. Full-page
+motions leave it unchanged. The `z` motions use native counts and placement.
+
+## Configuration
+
+Pass only the options you want to change. With lazy.nvim, use the table
+inside `setup()` as your `opts` instead of calling `setup()` separately.
 
 ```lua
 require('decor').setup({
   windows = {
-    keymaps = { maximize = '<leader>wz', equalize = false },
+    keymaps = { maximize = '<leader>wz' },
     ignore = { filetype = { 'neo-tree' }, buftype = { 'quickfix' } },
-    animation = { enable = false },
   },
   smooth_scroll = {
-    keymaps = { half_page_down = '<leader>d', scroll_down = false },
+    -- Keep native single-line scrolling.
+    keymaps = { scroll_down = false, scroll_up = false },
     animation = { duration = { half_page = 200 } },
   },
 })
 ```
 
-Omitted actions and `keymaps = {}` inherit defaults. A string replaces the
-default trigger; `false` leaves that action unmapped by the plugin. Native
-keys still work. Use `keymaps = false` to skip all mappings for one feature
-without disabling its other behavior. Calling setup again starts from fresh
-defaults and removes only plugin-owned mappings.
+Both `windows` and `smooth_scroll` accept these settings:
 
-Each feature has its own `enable` flag. Set it to false to skip the whole
-feature, or set its `animation.enable` to false for instant actions.
-Durations are milliseconds; zero is instant. Both features support positive
-finite fps and either `linear` or `in_out_sine` easing, sharing one timer.
+| Setting | Effect |
+| --- | --- |
+| `enable = false` | Disable the entire feature. |
+| `animation.enable = false` | Keep the behavior but make movements instant. |
+| `keymaps = false` | Skip all mappings for this feature. |
+| `keymaps = { action = false }` | Leave one action unmapped. Replace `action` with a field from the tables above. |
+| `keymaps = { action = '<leader>x' }` | Replace one default mapping. |
 
-## Splits
+Omitted mappings and `keymaps = {}` inherit the defaults. Buffer-local
+mappings take precedence. Each call to `setup()` starts from fresh defaults
+and removes only mappings still owned by Decor.
 
-Window animations sample one frame ahead on dispatch. With the defaults
-(300 ms, 60 fps, `in_out_sine`), a 100-cell resize moves one cell immediately;
-a two-cell resize waits until the eased distance rounds to a cell. Duration
-is a deadline, not a minimum: the first sample that rounds to the target
-finishes the resize. A move shorter than one frame finishes immediately.
-If Neovim is busy, the next update skips missed frames and commits the exact
-layout if the deadline has passed.
+<details>
+<summary>All default options</summary>
 
-Normal-mode Ctrl-W z toggles both axes, Ctrl-W _ height, Ctrl-W | width,
-and Ctrl-W = clears zoom and equalizes. Zoom is tab-local. A new editor focus
-restores the original layout before applying autowidth. A changed split tree
-or grid discards the restore point.
+```lua
+require('decor').setup({
+  windows = {
+    enable = true,
+    keymaps = {
+      maximize = '<C-w>z',
+      maximize_vertically = '<C-w>_',
+      maximize_horizontally = '<C-w>|',
+      equalize = '<C-w>=',
+    },
+    autowidth = { enable = true, padding = 5, filetype = { help = 3 } },
+    ignore = { buftype = {}, filetype = {} },
+    animation = { enable = true, duration = 300, fps = 60, easing = 'in_out_sine' },
+  },
+  smooth_scroll = {
+    enable = true,
+    repeat_limit = 2,
+    hide_cursor = false,
+    ignored_events = {},
+    keymaps = {
+      half_page_down = '<C-d>',
+      half_page_up = '<C-u>',
+      page_down = '<C-f>',
+      page_up = '<C-b>',
+      scroll_down = '<C-e>',
+      scroll_up = '<C-y>',
+      top = 'zt',
+      center = 'zz',
+      bottom = 'zb',
+    },
+    animation = {
+      enable = true,
+      fps = 120,
+      easing = 'linear',
+      duration = { half_page = 250, page = 450, scroll = 100 },
+    },
+  },
+})
+```
 
-Focus targets at least an equal share or textwidth (80 if unset) plus
-padding, subject to minima and fixed splits. Set `windows.autowidth.enable = false`
-for manual actions only. The plugin does not set your split options; to keep
-the previous behavior use `set winwidth=10 winminwidth=10 noequalalways`.
-Check `:setlocal filetype? buftype?` in each sidebar. Translate sidebar names
-to `windows.ignore.filetype` and quickfix to `windows.ignore.buftype` as above.
+</details>
 
-## Scrolling
+### Automatic split width
 
-Normal and Visual modes, with buffer-local mappings taking precedence:
+Decor aims for the larger of an equal share of the available width and
+`'textwidth'` plus padding. It uses 80 columns when `'textwidth'` is unset
+and respects minimum sizes and fixed splits.
 
-- Ctrl-D / Ctrl-U use native half pages (250 ms). A count sets 'scroll'.
-- Ctrl-F / Ctrl-B move a window height per page (450 ms), preserving 'scroll'.
-- Ctrl-E / Ctrl-Y move 10% of the text height, rounded down, minimum one
-  (100 ms). In 40 rows Ctrl-E moves four rows and 5 Ctrl-E moves five.
-- zt, zz and zb use native counts and placement. Time scales with distance
-  relative to a half page.
+- Set `windows.autowidth.enable = false` to resize only with the split mappings.
+- Set `windows.autowidth.padding` to change the default padding. Override it
+  per filetype with `windows.autowidth.filetype = { help = 3 }`.
+- To exclude a sidebar, run `:setlocal filetype? buftype?` inside it and add
+  the matching value to `windows.ignore` as shown above.
 
-Plain ranges use checked native viewport increments. Nonuniform cursor
-and viewport movement uses bounded view interpolation; drift is corrected
-against the native destination. Scrolling starts immediately and defaults
-to a 120 fps ceiling (set `smooth_scroll.animation.fps = 60` for the old cap).
+Decor doesn't change your split options. If you previously relied on
+`winwidth=10 winminwidth=10 noequalalways`, set those options yourself.
 
-**Repeat behavior change:** identical uncounted directional presses keep
-the running clock. Up to two motions can be pending by default; further
-presses that would exceed the limit are ignored. Set
-`smooth_scroll.repeat_limit` to a positive integer or `false` for the old
-uncapped accumulation. Explicit counts always extend a same-direction
-destination in full, even beyond the limit. Later repeats cannot shorten it.
-Changing direction discards the pending destination. Reversing starts from the visible view. Visual
-selections and macros move immediately. Bound windows, diff, filler, wrapped
-or folded ranges, partial lines and probes over 512 rows may skip animation.
-Command windows, prompts and terminals use native motions.
+### Repeated scrolling
 
-### Optional performance preset
+Repeated presses of the same direction key extend the current animation
+without restarting its clock. By default, Decor queues up to two pending
+motions and ignores additional uncounted presses until there's room.
 
-For expensive highlighting, try this preset and compare it with the defaults:
+Set `smooth_scroll.repeat_limit` to a positive integer or `false` for no cap.
+Explicit counts always extend the destination in full. Reversing direction
+discards pending motions and starts from the visible position.
+
+### Animation and performance
+
+Durations are in milliseconds. Use `0` for instant movement. Both features
+share one timer but accept independent frame rates (positive, finite numbers)
+and easing curves (`linear` or `in_out_sine`). The time for `zt`, `zz`, and
+`zb` scales with distance relative to a half page.
+
+Visual selections and macros move immediately. Decor uses native motions
+in command windows, prompts, and terminals. It may skip animation for bound
+windows, diff views, filler rows, wraps, folds, partial lines, or when it
+needs to inspect more than 512 rows.
+
+If highlighting slows down scrolling, try either or both of these options:
 
 ```lua
 require('decor').setup({
@@ -152,35 +191,52 @@ require('decor').setup({
 })
 ```
 
-Both settings are independent and global during animated scrolling. Cursor
-hiding depends on UI support for the transparent cursor highlight. Ignored
-events affect plugins in **all buffers** and aren't replayed; decorations
-may stay stale until the next movement. Only the two events above are
-supported. Set `hide_cursor = false` or `ignored_events = {}` to opt out
-individually. Scrolling restores its own changes and never sets `virtualedit`.
+**Both options apply globally during animated scrolling.** Cursor hiding
+requires a UI that supports transparent cursor highlights. The two events
+shown are the only ones Decor can suppress. Suppressed events aren't replayed,
+so other plugins' decorations may stay stale until the next movement.
 
-## Migration and rollback
+## Migration
 
-**Breaking change from the initial configuration:** replace `scroll` with
-`smooth_scroll`, boolean switches and `enabled` with nested `enable` flags,
-and global animation settings with each feature's `animation` table.
-Move padding and filetype overrides to `windows.autowidth.padding` and
-`windows.autowidth.filetype`. Use the nested durations above instead of
-flat `duration`, `half`, `page` and `increment`. There are no legacy aliases.
+**From windows.nvim or neoscroll.nvim:** Disable the old plugins and their
+custom mappings, configure Decor, then restart Neovim. Remove `middleclass`
+and `animation.nvim` only if no other plugin needs them. To roll back, disable
+Decor, restore the previous plugins, dependencies, and mappings, then restart.
 
-Disable windows.nvim and neoscroll.nvim and their custom mappings before
-enabling this plugin. Start a fresh session with the setup above. Remove
-middleclass and animation.nvim only if nothing else depends on them.
-To roll back, disable Decor and restore both previous configurations,
-their mappings and dependencies, then restart Neovim.
+**From an earlier Decor configuration:** There are no legacy aliases.
 
-From this directory, check the replacement and rollback in separate sessions
-with the baseline checkouts described in [BENCHMARK.md](BENCHMARK.md):
+| Old setting | Replacement |
+| --- | --- |
+| `scroll` | `smooth_scroll` |
+| Boolean feature switches or `enabled` | `enable` inside each feature table |
+| Global animation options | `windows.animation` and `smooth_scroll.animation` |
+| Window padding and filetype overrides | `windows.autowidth.padding` and `windows.autowidth.filetype` |
+| Flat duration settings | `windows.animation.duration` and `smooth_scroll.animation.duration.{half_page,page,scroll}` |
+
+## Development
+
+Start with [setup and mappings](lua/decor/init.lua) or
+[defaults and validation](lua/decor/config.lua). The [window](lua/decor/windows/)
+and [scroll](lua/decor/scroll/) modules share the [animation timer](lua/decor/animate.lua).
+
+Run the dependency-free test suite from the repository root:
+
+```sh
+nvim --headless -u NONE -i NONE -l tests/run.lua
+```
+
+For benchmarks and the baseline checkouts needed for migration tests, see
+[BENCHMARK.md](BENCHMARK.md). Test replacement and rollback in separate sessions:
 
 ```sh
 nvim --headless -u NONE -i NONE -l tests/migrate.lua
 ROLLBACK=1 nvim --headless -u NONE -i NONE -l tests/migrate.lua
 ```
 
-Run the dependency-free suite with
-`nvim --headless -u NONE -i NONE -l tests/run.lua`.
+## Credits
+
+Thanks to [anuvyklack](https://github.com/anuvyklack) and the contributors to
+[windows.nvim](https://github.com/anuvyklack/windows.nvim) for the split
+resizing and maximization logic, and to [karb94](https://github.com/karb94)
+and the contributors to [neoscroll.nvim](https://github.com/karb94/neoscroll.nvim)
+for smooth scrolling.
