@@ -1,8 +1,8 @@
 local M = {}
 local a = vim.api
-local plugin = require('lazy-windows')
-local layout = require('lazy-windows.windows.layout')
-local resize = require('lazy-windows.windows.resize')
+local plugin = require('decor')
+local layout = require('decor.windows.layout')
+local resize = require('decor.windows.resize')
 local function state(c, s)
   local tab = a.nvim_get_current_tabpage()
   c.tabs = c.tabs or {}

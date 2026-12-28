@@ -1,4 +1,4 @@
-local l = require('lazy-windows.windows.layout')
+local l = require('decor.windows.layout')
 test('branch constraints', function()
   local row = {}
   local s = { tree = { 'row', row }, sizes = {}, fixed = {}, bar = {}, min = { w = 10, h = 2 } }

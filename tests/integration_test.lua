@@ -1,5 +1,5 @@
-local p = require('lazy-windows')
-local m = require('lazy-windows.animate')
+local p = require('decor')
+local m = require('decor.animate')
 local f = vim.fn
 test('independent timing and easing', function()
   local c = clock()
@@ -57,7 +57,7 @@ test('queued resize cannot write after losing its window, buffer or tab', functi
     local c = clock()
     m.clock = c
     p.setup({ windows = { autowidth = { enable = false } } })
-    require('lazy-windows.windows').action('|')
+    require('decor.windows').action('|')
     local job = m.current()
     job.apply = function()
       error('invalidated resize wrote geometry')

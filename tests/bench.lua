@@ -58,15 +58,15 @@ local function main()
     })
     require('neoscroll').setup({})
   else
-    require('lazy-windows').setup()
+    require('decor').setup()
   end
   local out = { setup = now() - start }
   local function calc()
     if old then
       require('windows.calculate-layout').autowidth(require('windows.lib.api').Window(0))
     else
-      local l = require('lazy-windows.windows.layout')
-      l.plan(l.snapshot(require('lazy-windows').config.windows), a.nvim_get_current_win(), { w = true }, 85)
+      local l = require('decor.windows.layout')
+      l.plan(l.snapshot(require('decor').config.windows), a.nvim_get_current_win(), { w = true }, 85)
     end
   end
   local costs = {}

@@ -1,4 +1,4 @@
-local p = require('lazy-windows')
+local p = require('decor')
 local f = vim.fn
 local function feed(keys)
   vim.api.nvim_feedkeys(vim.keycode(keys), 'xt', false)

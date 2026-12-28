@@ -1,6 +1,6 @@
 local a = vim.api
-local motion = require('lazy-windows.animate')
-local layout = require('lazy-windows.windows.layout')
+local motion = require('decor.animate')
+local layout = require('decor.windows.layout')
 local function apply(s, target, t)
   local function visit(node)
     if node[1] ~= 'leaf' then

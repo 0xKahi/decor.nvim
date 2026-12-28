@@ -322,7 +322,7 @@ def prepare(args, tmp):
 
 
 def scroll(args):
-    out = args.out or tempfile.mkdtemp(prefix="lazy-windows-bench-")
+    out = args.out or tempfile.mkdtemp(prefix="decor-bench-")
     os.makedirs(out, exist_ok=True)
     raw = os.path.join(out, time.strftime("raw-%Y%m%d-%H%M%S.jsonl"))
     if not os.path.exists(args.colors):

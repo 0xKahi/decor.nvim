@@ -1,6 +1,6 @@
-local p = require('lazy-windows')
-local m = require('lazy-windows.animate')
-local scroll = require('lazy-windows.scroll')
+local p = require('decor')
+local m = require('decor.animate')
+local scroll = require('decor.scroll')
 local both = { hide_cursor = true, ignored_events = { 'WinScrolled', 'CursorMoved' } }
 local function start()
   scroll.move('<C-D>', 0)
@@ -108,7 +108,7 @@ test('release on all exits', function()
   eq(pcall(c.advance, 50), false)
   clean()
   start()
-  require('lazy-windows.windows').action('|')
+  require('decor.windows').action('|')
   eq(m.current().kind, 'resize')
   eq(vim.o.guicursor, original)
   eq(vim.o.eventignore, '')
@@ -150,7 +150,7 @@ test('release on all exits', function()
 end)
 
 test('instant paths never acquire', function()
-  local display = require('lazy-windows.scroll.display')
+  local display = require('decor.scroll.display')
   local acquire = display.acquire
   local n = 0
   display.acquire = function()

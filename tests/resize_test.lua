@@ -1,10 +1,10 @@
-local l = require('lazy-windows.windows.layout')
-local resize = require('lazy-windows.windows.resize')
-local motion = require('lazy-windows.animate')
+local l = require('decor.windows.layout')
+local resize = require('decor.windows.resize')
+local motion = require('decor.animate')
 test('real constraints', function()
-  local p = require('lazy-windows')
+  local p = require('decor')
   p.setup({ windows = { enable = false } })
-  local opts = require('lazy-windows.config')().windows
+  local opts = require('decor.config')().windows
   local c = clock()
   motion.clock = c
   for status = 1, 3 do

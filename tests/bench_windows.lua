@@ -97,11 +97,11 @@ local function run()
       (k == 'z' and c.maximize or c.equalize)()
     end
   else
-    require('lazy-windows').setup({
+    require('decor').setup({
       smooth_scroll = { enable = false },
       windows = { autowidth = { enable = true, padding = 5 }, animation = anim, ignore = { filetype = { 'side' } } },
     })
-    act = require('lazy-windows.windows').action
+    act = require('decor.windows').action
   end
   local co = coroutine.running()
   local function wait(ms)

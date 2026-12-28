@@ -47,8 +47,8 @@ function clock()
   return c
 end
 function test(name, fn)
-  if package.loaded['lazy-windows'] then
-    require('lazy-windows').setup({ windows = { enable = false }, smooth_scroll = { enable = false } })
+  if package.loaded['decor'] then
+    require('decor').setup({ windows = { enable = false }, smooth_scroll = { enable = false } })
   end
   vim.cmd('silent! tabonly! | silent! only! | enew!')
   vim.cmd(

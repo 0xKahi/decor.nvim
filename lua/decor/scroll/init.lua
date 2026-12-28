@@ -1,6 +1,6 @@
 local M = {}
-local view = require('lazy-windows.scroll.view')
-local motion = require('lazy-windows.animate')
+local view = require('decor.scroll.view')
+local motion = require('decor.animate')
 local f = vim.fn
 local function distance(x, y)
   return math.max(math.abs(y.topline - x.topline), math.abs(y.lnum - x.lnum))
@@ -52,7 +52,7 @@ local function extend(job, from, limit)
 end
 
 function M.move(key, count)
-  local options = require('lazy-windows').config.smooth_scroll
+  local options = require('decor').config.smooth_scroll
   local animation = options.animation
   local pending = motion.current()
   if pending and pending.kind == 'resize' then
@@ -108,7 +108,7 @@ function M.move(key, count)
   local width, height = f.winwidth(0), f.winheight(0)
   local job = {
     acquire = function(owner)
-      require('lazy-windows.scroll.display').acquire(owner, options)
+      require('decor.scroll.display').acquire(owner, options)
     end,
     key = key,
     from = from,

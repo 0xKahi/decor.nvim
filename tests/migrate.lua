@@ -21,11 +21,11 @@ if old then
   }) do
     vim.keymap.set('n', '<C-W>' .. key, '<Cmd>Windows' .. cmd .. '<CR>')
   end
-  assert(not package.loaded['lazy-windows'])
+  assert(not package.loaded['decor'])
 else
   vim.opt.rtp:prepend('.')
   local readme = table.concat(vim.fn.readfile('README.md'), '\n')
-  local plugin = require('lazy-windows')
+  local plugin = require('decor')
   local function setup(example)
     local spec = assert(loadstring(example))()
     plugin.setup(spec.opts)
@@ -58,7 +58,7 @@ for _, key in ipairs({
     if old then
       return false
     end
-    return not require('lazy-windows.animate').current()
+    return not require('decor.animate').current()
   end)
   assert(old or finished, key .. ': timed out')
   assert(vim.v.errmsg == '', key .. ': ' .. vim.v.errmsg)

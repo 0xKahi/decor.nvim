@@ -1,7 +1,7 @@
-local m = require('lazy-windows.animate')
+local m = require('decor.animate')
 test('absolute scroll deadlines', function()
   for _, case in ipairs({ { 120, 'linear' }, { 30, 'linear' }, { 120, 'in_out_sine' } }) do
-    require('lazy-windows').setup({ smooth_scroll = { animation = { fps = case[1], easing = case[2] } } })
+    require('decor').setup({ smooth_scroll = { animation = { fps = case[1], easing = case[2] } } })
     local c = clock()
     m.clock = c
     local out = {}
@@ -43,14 +43,14 @@ test('absolute scroll deadlines', function()
   end
 end)
 test('extended sine crosses the original deadline', function()
-  require('lazy-windows').setup({
+  require('decor').setup({
     windows = { enable = false },
     smooth_scroll = { animation = { easing = 'in_out_sine' } },
   })
   local c = clock()
   m.clock = c
   vim.wo.scroll = 24
-  local scroll = require('lazy-windows.scroll')
+  local scroll = require('decor.scroll')
   scroll.move('<C-D>', 0)
   scroll.move('<C-D>', 0)
   c.advance(249.999)
@@ -66,7 +66,7 @@ end)
 test('resize samples the absolute frame grid', function()
   for _, fps in ipairs({ 30, 60 }) do
     for _, easing in ipairs({ 'linear', 'in_out_sine' }) do
-      require('lazy-windows').setup({ windows = { animation = { fps = fps, easing = easing } } })
+      require('decor').setup({ windows = { animation = { fps = fps, easing = easing } } })
       local c, out = clock(), {}
       m.clock = c
       m.start({
@@ -94,7 +94,7 @@ test('resize samples the absolute frame grid', function()
 end)
 
 test('resize skips missed slots and unchanged cells', function()
-  require('lazy-windows').setup()
+  require('decor').setup()
   local c, out = clock(), {}
   m.clock = c
   local function start(steps, duration)
@@ -126,7 +126,7 @@ test('resize skips missed slots and unchanged cells', function()
 end)
 
 test('resize releases ownership on the first exact endpoint', function()
-  local p = require('lazy-windows')
+  local p = require('decor')
   p.setup()
   local c, ends = clock(), 0
   m.clock = c
@@ -173,7 +173,7 @@ test('resize releases ownership on the first exact endpoint', function()
 end)
 
 test('clock', function()
-  require('lazy-windows').setup()
+  require('decor').setup()
   local c = clock()
   m.clock = c
   local out = {}

@@ -288,7 +288,7 @@ working tree with default scroll settings; `preset` adds `hide_cursor` and
 `ignored_events` and fails until the candidate implements them; `neoscroll` is
 the local checkout with `setup({})` (hides the cursor and ignores WinScrolled
 and CursorMoved by default, 250 ms linear); `native` has no mappings and is the
-endpoint reference. lazy-windows window management is disabled.
+endpoint reference. decor window management is disabled.
 
 **Setup.** Each sample is a fresh `-u NONE` Neovim TUI in a 220x50
 pseudoterminal (window height 48, `scroll` 24), with nowrap, scrolloff 8,

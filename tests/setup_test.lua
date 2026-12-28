@@ -1,4 +1,4 @@
-local p = require('lazy-windows')
+local p = require('decor')
 test('fresh nested options', function()
   local overrides = {
     windows = { autowidth = { padding = 8 }, ignore = { filetype = { 'side' } } },
@@ -20,7 +20,7 @@ test('registration', function()
   end
   assert(vim.fn.maparg('<C-D>', 'n') ~= '')
   eq(vim.fn.maparg('<C-W>z', 'n'), '')
-  eq(#vim.api.nvim_get_autocmds({ group = 'LazyWindows', event = 'WinEnter' }), 0)
+  eq(#vim.api.nvim_get_autocmds({ group = 'Decor', event = 'WinEnter' }), 0)
   p.setup({ smooth_scroll = { enable = false } })
   eq(vim.fn.maparg('<C-D>', 'n'), '')
   assert(vim.fn.maparg('<C-W>z', 'n') ~= '')

@@ -30,9 +30,9 @@ function M.acquire(job, opts)
     end
   end
   if opts.hide_cursor then
-    vim.api.nvim_set_hl(0, 'LazyWindowsHiddenCursor', { blend = 100, nocombine = true })
+    vim.api.nvim_set_hl(0, 'DecorHiddenCursor', { blend = 100, nocombine = true })
     before = vim.o.guicursor
-    hidden = (before == '' and '' or before .. ',') .. 'a:LazyWindowsHiddenCursor'
+    hidden = (before == '' and '' or before .. ',') .. 'a:DecorHiddenCursor'
     vim.o.guicursor = hidden
   end
   if not job.release or #opts.ignored_events == 0 then

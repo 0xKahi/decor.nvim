@@ -22,11 +22,7 @@ local new_timer = vim.uv.new_timer
 vim.uv.new_timer = function(...)
   local t = new_timer(...)
   local source = debug.getinfo(2, 'S').source
-  if
-    source:find('lazy-windows/lua', 1, true)
-    or source:find('/lua/lazy-windows', 1, true)
-    or source:find('neoscroll', 1, true)
-  then
+  if source:find('decor/lua', 1, true) or source:find('/lua/decor', 1, true) or source:find('neoscroll', 1, true) then
     table.insert(timers, t)
   end
   return t
@@ -89,14 +85,14 @@ local function main()
     if variant == 'winscrolled' then
       scroll = { ignored_events = { 'WinScrolled' } }
     elseif variant == 'preset' then
-      local defaults = require('lazy-windows.config')({}).smooth_scroll
+      local defaults = require('decor.config')({}).smooth_scroll
       assert(
         defaults.hide_cursor ~= nil and defaults.ignored_events ~= nil,
         'preset unavailable: candidate has no hide_cursor/ignored_events settings'
       )
       scroll = { hide_cursor = true, ignored_events = { 'WinScrolled', 'CursorMoved' } }
     end
-    require('lazy-windows').setup({ windows = { enable = false }, smooth_scroll = scroll })
+    require('decor').setup({ windows = { enable = false }, smooth_scroll = scroll })
   end
 
   local buf = a.nvim_create_buf(true, false)

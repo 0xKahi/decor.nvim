@@ -1,4 +1,4 @@
-local p = require('lazy-windows')
+local p = require('decor')
 local a = vim.api
 local function flush()
   vim.wait(10, function()
@@ -29,17 +29,17 @@ test('focus sizing', function()
   flush()
   eq(vim.fn.winwidth(0), 80)
   vim.cmd('setlocal ft=')
-  require('lazy-windows.windows').event({}, p.config)
+  require('decor.windows').event({}, p.config)
   flush()
   vim.cmd('set winwidth=65 winminwidth=65 | wincmd l')
   flush()
   eq(vim.fn.winwidth(0), 75)
 end)
 local function action(key)
-  require('lazy-windows.windows').action(key)
+  require('decor.windows').action(key)
 end
 local function sizes()
-  return require('lazy-windows.windows.layout').snapshot(p.config.windows).sizes
+  return require('decor.windows.layout').snapshot(p.config.windows).sizes
 end
 test('zoom and equalization', function()
   vim.cmd('set showtabline=2 | vsplit | split')
@@ -108,19 +108,19 @@ test('README exclusions', function()
   for _, opt in ipairs({ 'ft=neo-tree', 'ft= bt=quickfix' }) do
     vim.cmd('wincmd l')
     flush()
-    require('lazy-windows.animate').finish()
+    require('decor.animate').finish()
     local before = sizes()
     vim.cmd('wincmd h | setlocal ' .. opt)
     flush()
     eq(sizes(), before)
-    eq(require('lazy-windows.animate').current(), nil)
+    eq(require('decor.animate').current(), nil)
   end
 end)
 test('focus retargets from live zoom', function()
   vim.cmd('vsplit | split')
   for _, auto in ipairs({ false, true }) do
     local c = clock()
-    require('lazy-windows.animate').clock = c
+    require('decor.animate').clock = c
     p.setup({ windows = { autowidth = { enable = auto } } })
     local original = sizes()
     action('z')
@@ -143,7 +143,7 @@ test('rapid focus replaces queued frames from visible geometry', function()
   vim.cmd('vnew | setlocal ft=side | vertical resize 21')
   local side = a.nvim_get_current_win()
   vim.cmd('wincmd l | vsplit | split')
-  local c, motion = clock(), require('lazy-windows.animate')
+  local c, motion = clock(), require('decor.animate')
   motion.clock = c
   p.setup({ windows = { ignore = { filetype = { 'side' } } } })
   local initial = sizes()

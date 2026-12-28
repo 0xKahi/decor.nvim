@@ -1,11 +1,11 @@
-# lazy-windows.nvim
+# decor.nvim
 
 Animated splits and scrolling for Neovim 0.13+. No dependencies.
 With lazy.nvim, this enables both features and all thirteen default shortcuts:
 
 ```lua
 return {
-  '0xKahi/lazy-windows.nvim',
+  '0xKahi/decor.nvim',
   event = { 'BufReadPre', 'BufNewFile' },
   opts = {},
 }
@@ -13,13 +13,13 @@ return {
 
 Load earlier if you want resizing before the first file event. No separate
 `keys` declaration is needed. Without lazy.nvim, put the repository on
-runtimepath and call `require('lazy-windows').setup()`.
+runtimepath and call `require('decor').setup()`.
 
 ## Full lazy.nvim defaults
 
 ```lua
 return {
-  '0xKahi/lazy-windows.nvim',
+  '0xKahi/decor.nvim',
   event = { 'BufReadPre', 'BufNewFile' },
   opts = {
     windows = {
@@ -66,7 +66,7 @@ return {
 Use this table as lazy.nvim's `opts` or pass it to setup as shown:
 
 ```lua
-require('lazy-windows').setup({
+require('decor').setup({
   windows = {
     keymaps = { maximize = '<leader>wz', equalize = false },
     ignore = { filetype = { 'neo-tree' }, buftype = { 'quickfix' } },
@@ -144,7 +144,7 @@ Command windows, prompts and terminals use native motions.
 For expensive highlighting, try this preset and compare it with the defaults:
 
 ```lua
-require('lazy-windows').setup({
+require('decor').setup({
   smooth_scroll = {
     hide_cursor = true,
     ignored_events = { 'WinScrolled', 'CursorMoved' },
@@ -171,7 +171,7 @@ flat `duration`, `half`, `page` and `increment`. There are no legacy aliases.
 Disable windows.nvim and neoscroll.nvim and their custom mappings before
 enabling this plugin. Start a fresh session with the setup above. Remove
 middleclass and animation.nvim only if nothing else depends on them.
-To roll back, disable Lazy Windows and restore both previous configurations,
+To roll back, disable Decor and restore both previous configurations,
 their mappings and dependencies, then restart Neovim.
 
 From this directory, check the replacement and rollback in separate sessions

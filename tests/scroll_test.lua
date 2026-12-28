@@ -1,6 +1,6 @@
-local motion = require('lazy-windows.animate')
-local scroll = require('lazy-windows.scroll')
-local view = require('lazy-windows.scroll.view')
+local motion = require('decor.animate')
+local scroll = require('decor.scroll')
+local view = require('decor.scroll.view')
 local f = vim.fn
 local function reference(key, n)
   local saved = vim.wo.scroll
@@ -21,7 +21,7 @@ local function reference(key, n)
   return f.winsaveview()
 end
 test('native destinations', function()
-  require('lazy-windows').setup({ windows = { enable = false } })
+  require('decor').setup({ windows = { enable = false } })
   local c = clock()
   motion.clock = c
   for _, len in ipairs({ 500, 5 }) do
@@ -86,7 +86,7 @@ local function traceViews(fn)
 end
 
 test('incremental boundary and mid-buffer frames', function()
-  require('lazy-windows').setup({ windows = { enable = false } })
+  require('decor').setup({ windows = { enable = false } })
   local c = clock()
   motion.clock = c
   vim.wo.scroll = 20
@@ -115,7 +115,7 @@ test('incremental boundary and mid-buffer frames', function()
 end)
 
 test('short lines and preferred column correction', function()
-  require('lazy-windows').setup({ windows = { enable = false } })
+  require('decor').setup({ windows = { enable = false } })
   local c = clock()
   motion.clock = c
   vim.api.nvim_buf_set_lines(0, 20, 21, false, { 'x' })
@@ -150,7 +150,7 @@ test('short lines and preferred column correction', function()
 end)
 
 test('bounded frames', function()
-  require('lazy-windows').setup({ windows = { enable = false } })
+  require('decor').setup({ windows = { enable = false } })
   local c = clock()
   motion.clock = c
   local function check(instant)
@@ -191,7 +191,7 @@ test('bounded frames', function()
   check(true)
 end)
 test('scrolloff does not consume repeat budget at either boundary', function()
-  require('lazy-windows').setup({ windows = { enable = false } })
+  require('decor').setup({ windows = { enable = false } })
   local c = clock()
   motion.clock = c
   vim.o.scrolloff = 8
@@ -213,7 +213,7 @@ test('scrolloff does not consume repeat budget at either boundary', function()
 end)
 
 test('saturated repeat leaves view and next frame untouched', function()
-  require('lazy-windows').setup({ windows = { enable = false } })
+  require('decor').setup({ windows = { enable = false } })
   local c = clock()
   motion.clock = c
   vim.o.scrolloff = 8
@@ -240,7 +240,7 @@ test('saturated repeat leaves view and next frame untouched', function()
 end)
 
 test('clamped repeats avoid revisiting an exhausted destination', function()
-  require('lazy-windows').setup({ windows = { enable = false } })
+  require('decor').setup({ windows = { enable = false } })
   local c = clock()
   motion.clock = c
   vim.wo.scroll = 20
@@ -267,7 +267,7 @@ test('clamped repeats avoid revisiting an exhausted destination', function()
 end)
 
 test('over-budget probe across a fold restores the visible frame', function()
-  require('lazy-windows').setup({ windows = { enable = false } })
+  require('decor').setup({ windows = { enable = false } })
   local c = clock()
   motion.clock = c
   vim.wo.scroll = 20
@@ -290,7 +290,7 @@ test('over-budget probe across a fold restores the visible frame', function()
 end)
 
 test('unsafe repeat segment finishes immediately', function()
-  require('lazy-windows').setup({ windows = { enable = false } })
+  require('decor').setup({ windows = { enable = false } })
   local c = clock()
   motion.clock = c
   vim.wo.scroll = 20
@@ -307,7 +307,7 @@ test('unsafe repeat segment finishes immediately', function()
 end)
 
 test('continuous held input', function()
-  local p = require('lazy-windows')
+  local p = require('decor')
   for _, limit in ipairs({ 0, -1, 1.5, true, '2', math.huge }) do
     eq(pcall(p.setup, { smooth_scroll = { repeat_limit = limit } }), false)
   end
@@ -355,7 +355,7 @@ local function feed(keys)
 end
 test('visual and local mappings', function()
   local op = f.maparg('<C-D>', 'o')
-  require('lazy-windows').setup({ windows = { enable = false } })
+  require('decor').setup({ windows = { enable = false } })
   eq(f.maparg('<C-D>', 'o'), op)
   vim.cmd('5,15fold')
   for _, mode in ipairs({ 'v', 'V', '<C-V>' }) do
@@ -380,7 +380,7 @@ test('visual and local mappings', function()
   eq(motion.current(), nil)
 end)
 test('counted lead, mixed motions and reversal', function()
-  require('lazy-windows').setup({ windows = { enable = false } })
+  require('decor').setup({ windows = { enable = false } })
   local c = clock()
   motion.clock = c
   f.winrestview({ lnum = 120, topline = 100 })
@@ -416,7 +416,7 @@ test('held keys and cancellation', function()
   local original = globals()
   local c = clock()
   motion.clock = c
-  require('lazy-windows').setup({ windows = { enable = false } })
+  require('decor').setup({ windows = { enable = false } })
   feed('100Gzz')
   c.advance(1000)
   local start = f.winsaveview()
@@ -462,7 +462,7 @@ test('instant scroll skips interpolation checks', function()
     return true
   end
   for _, animation in ipairs({ { enable = false }, { duration = { half_page = 0 } }, { duration = { half_page = -1 } } }) do
-    require('lazy-windows').setup({ smooth_scroll = { animation = animation } })
+    require('decor').setup({ smooth_scroll = { animation = animation } })
     local before = f.line('.')
     scroll.move('<C-D>', 3)
     eq(f.line('.'), before + 3)
@@ -475,14 +475,14 @@ end)
 test('40 text rows', function()
   vim.o.showtabline = 0
   eq(f.winheight(0), 40)
-  require('lazy-windows').setup({ windows = { enable = false }, smooth_scroll = { animation = { enable = false } } })
+  require('decor').setup({ windows = { enable = false }, smooth_scroll = { animation = { enable = false } } })
   feed('<C-E>')
   eq(f.winsaveview().topline, 5)
   feed('5<C-E>')
   eq(f.winsaveview().topline, 10)
 end)
 test('wrapped zz with scrolloff', function()
-  require('lazy-windows').setup({ windows = { enable = false } })
+  require('decor').setup({ windows = { enable = false } })
   vim.wo.wrap = true
   vim.o.scrolloff = 8
   vim.api.nvim_buf_set_lines(0, 95, 96, false, { ('word '):rep(200) })

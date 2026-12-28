@@ -105,7 +105,7 @@ function M.finish()
 end
 function M.start(job)
   M.cancel()
-  local config = require('lazy-windows').config
+  local config = require('decor').config
   local opts = (job.kind == 'resize' and config.windows or config.smooth_scroll).animation
   job.easing = opts.easing
   active = job
