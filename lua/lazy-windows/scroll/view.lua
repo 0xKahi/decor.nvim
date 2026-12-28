@@ -53,25 +53,26 @@ function M.safe(x, y)
 end
 -- Use native scrolling on uniform paths. Scrolloff can move the cursor
 -- independently, so check the resulting view even after a cursor correction.
-function M.apply(from, to, t)
-  local target = M.interpolate(from, to, t)
-  local rows = to.topline - from.topline
-  local lines = to.lnum - from.lnum
-  if rows ~= 0 and (lines == rows or lines == 0) then
-    local f = vim.fn
-    local delta = target.topline - f.line('w0')
-    if delta ~= 0 then
-      local key = delta > 0 and '<C-E>' or '<C-Y>'
-      vim.cmd.normal({ args = { math.abs(delta) .. vim.keycode(key) }, bang = true })
-    end
-    if f.line('.') ~= target.lnum or f.col('.') ~= target.col + 1 then
-      f.cursor({ target.lnum, target.col + 1, target.coladd, target.curswant + 1 })
-    end
-    if vim.deep_equal(f.winsaveview(), target) then
-      return
-    end
+function M.restore(target)
+  local f = vim.fn
+  local delta = target.topline - f.line('w0')
+  if delta ~= 0 then
+    local key = delta > 0 and '<C-E>' or '<C-Y>'
+    vim.cmd.normal({ args = { math.abs(delta) .. vim.keycode(key) }, bang = true })
   end
-  vim.fn.winrestview(target)
+  -- Avoid taking two view snapshots when the cursor obviously needs moving.
+  local current = f.line('.') == target.lnum and f.col('.') == target.col + 1 and f.winsaveview()
+  if not current or current.coladd ~= target.coladd or current.curswant ~= target.curswant then
+    f.cursor({ target.lnum, target.col + 1, target.coladd, target.curswant + 1 })
+    current = f.winsaveview()
+  end
+  if not vim.deep_equal(current, target) then
+    f.winrestview(target)
+  end
+end
+
+function M.apply(from, to, t)
+  M.restore(M.interpolate(from, to, t))
 end
 
 function M.interpolate(x, y, t)

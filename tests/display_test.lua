@@ -35,6 +35,41 @@ test('independent temporary scroll options', function()
   end
 end)
 
+test('scroll event delivery resumes before the final frame', function()
+  local c = clock()
+  m.clock = c
+  local events = {}
+  local id = vim.api.nvim_create_autocmd({ 'WinScrolled', 'CursorMoved' }, {
+    callback = function(args)
+      table.insert(events, args.event)
+    end,
+  })
+  local function delivered()
+    events = {}
+    for _, name in ipairs({ 'WinScrolled', 'CursorMoved' }) do
+      vim.api.nvim_exec_autocmds(name, {})
+    end
+    return events
+  end
+  local all = { 'WinScrolled', 'CursorMoved' }
+  for _, case in ipairs({ { {}, all }, { { ignored_events = { 'WinScrolled' } }, { 'CursorMoved' } }, { both, {} } }) do
+    p.setup({ smooth_scroll = case[1] })
+    start()
+    eq(delivered(), case[2])
+    local job = m.current()
+    local apply = job.apply
+    job.apply = function(t)
+      eq(t, 1)
+      eq(delivered(), all)
+      apply(t)
+    end
+    c.advance(500)
+    eq(c.live, 0)
+    eq(vim.fn.winsaveview(), job.to)
+  end
+  vim.api.nvim_del_autocmd(id)
+end)
+
 test('release on all exits', function()
   local original = vim.o.guicursor
   local c = clock()

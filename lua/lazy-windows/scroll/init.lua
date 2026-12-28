@@ -23,11 +23,16 @@ local function extend(job, from, limit)
   elseif key:match('[EY]>') then
     unit = math.max(1, math.floor(f.winheight(0) / 10))
   end
-  if limit and repeatLead(from, job.to) >= limit * unit then
+  -- Only reuse a native no-op at a physical file edge. A rejected
+  -- extension (lead limit or rounding) may become valid on the next tick.
+  if job.exhausted or (limit and repeatLead(from, job.to) >= limit * unit) then
     return
   end
-  f.winrestview(job.to)
+  view.restore(job.to)
   local target = view.destination(key, 0)
+  if key:match('[DFUB]>') and target.lnum == (job.direction == 1 and f.line('$') or 1) then
+    job.exhausted = vim.deep_equal(target, job.to)
+  end
   local lead = distance(from, target)
   if (not limit or repeatLead(from, target) <= limit * unit) and lead > distance(from, job.to) then
     -- Only the new segment needs probing, even for an uncapped hold.
@@ -38,8 +43,12 @@ local function extend(job, from, limit)
     job.from, job.to, job.offset = from, target, job.last
     job.steps = job.last + lead
     job.duration = (job.steps - 1) * job.initialDuration / job.span
+  elseif target.topline ~= job.to.topline then
+    -- A rejected extension can cross unverified folds or wrapped lines.
+    f.winrestview(from)
+    return
   end
-  f.winrestview(from)
+  view.restore(from)
 end
 
 function M.move(key, count)
@@ -91,7 +100,8 @@ function M.move(key, count)
   if steps == 0 or duration <= 0 or not view.safe(from, to) then
     return
   end
-  f.winrestview(from)
+  -- Return from the native probe without invalidating the entire viewport.
+  view.restore(from)
   local a = vim.api
   local win, buf, tab = a.nvim_get_current_win(), a.nvim_get_current_buf(), a.nvim_get_current_tabpage()
   local tick = vim.b.changedtick

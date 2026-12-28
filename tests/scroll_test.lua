@@ -56,6 +56,99 @@ test('native destinations', function()
     end
   end
 end)
+local function traceViews(fn)
+  local counts = { frames = 0, restores = 0, probes = 0, safety = 0, other = 0 }
+  local apply, restore, destination, safe = view.apply, f.winrestview, view.destination, view.safe
+  local rendering = false
+  view.apply = function(...)
+    counts.frames = counts.frames + 1
+    rendering = true
+    apply(...)
+    rendering = false
+  end
+  f.winrestview = function(...)
+    local field = rendering and 'restores' or 'other'
+    counts[field] = counts[field] + 1
+    return restore(...)
+  end
+  view.destination = function(...)
+    counts.probes = counts.probes + 1
+    return destination(...)
+  end
+  view.safe = function(...)
+    counts.safety = counts.safety + 1
+    return safe(...)
+  end
+  local ok, err = xpcall(fn, debug.traceback)
+  view.apply, f.winrestview, view.destination, view.safe = apply, restore, destination, safe
+  assert(ok, err)
+  return counts
+end
+
+test('incremental boundary and mid-buffer frames', function()
+  require('lazy-windows').setup({ windows = { enable = false } })
+  local c = clock()
+  motion.clock = c
+  vim.wo.scroll = 20
+  for _, so in ipairs({ 0, 8 }) do
+    vim.o.scrolloff = so
+    for _, case in ipairs({ { 1, 'D' }, { 200, 'D' }, { 501, 'U' }, { 14, 'U' }, { 490, 'D' } }) do
+      local line, key = unpack(case)
+      f.winrestview({ topline = math.min(462, math.max(1, line - 19)), lnum = line, col = 0 })
+      local from = f.winsaveview()
+      local expected = reference(key, 0)
+      f.winrestview(from)
+      local counts = traceViews(function()
+        scroll.move('<C-' .. key .. '>', 0)
+        for _ = 1, 30 do
+          c.advance(10)
+        end
+      end)
+      eq(f.winsaveview(), expected)
+      eq(counts.probes, 1)
+      eq(counts.safety, 1)
+      assert(counts.frames > 1)
+      eq(counts.other, 0)
+      eq(counts.restores, 0)
+    end
+  end
+end)
+
+test('short lines and preferred column correction', function()
+  require('lazy-windows').setup({ windows = { enable = false } })
+  local c = clock()
+  motion.clock = c
+  vim.api.nvim_buf_set_lines(0, 20, 21, false, { 'x' })
+  vim.wo.scroll = 20
+  vim.cmd('normal! gg8l')
+  local from = f.winsaveview()
+  local expected = reference('D', 0)
+  f.winrestview(from)
+  scroll.move('<C-D>', 0)
+  c.advance(200)
+  c.advance(100)
+  eq(f.winsaveview(), expected)
+  local target = vim.deepcopy(expected)
+  target.curswant = expected.curswant + 3
+  local counts = traceViews(function()
+    view.apply(expected, target, 1)
+  end)
+  eq(counts.restores, 0)
+  eq(f.winsaveview(), target)
+  local ve = vim.o.virtualedit
+  vim.o.virtualedit = 'all'
+  f.cursor({ 21, 2, 1, 3 })
+  local virtual = f.winsaveview()
+  virtual.coladd = 3
+  virtual.curswant = 4
+  counts = traceViews(function()
+    view.apply(target, virtual, 1)
+  end)
+  eq(counts.restores, 0)
+  eq(f.winsaveview(), virtual)
+  vim.o.virtualedit = ve
+end)
+
 test('bounded frames', function()
   require('lazy-windows').setup({ windows = { enable = false } })
   local c = clock()
@@ -117,6 +210,83 @@ test('scrolloff does not consume repeat budget at either boundary', function()
     eq(f.winsaveview(), expected)
     eq(c.live, 0)
   end
+end)
+
+test('saturated repeat leaves view and next frame untouched', function()
+  require('lazy-windows').setup({ windows = { enable = false } })
+  local c = clock()
+  motion.clock = c
+  vim.o.scrolloff = 8
+  vim.wo.scroll = 5 -- first frame moves only the cursor at scrolloff 8
+  scroll.move('<C-D>', 0)
+  local accepted = traceViews(function()
+    scroll.move('<C-D>', 0)
+  end)
+  eq({ accepted.probes, accepted.safety, accepted.other }, { 1, 1, 0 })
+  local job = motion.current()
+  local before, target, due = f.winsaveview(), vim.deepcopy(job.to), c.due
+  eq(target.topline - before.topline, 10)
+  local rejected = traceViews(function()
+    scroll.move('<C-D>', 0)
+  end)
+  eq(rejected, { frames = 0, restores = 0, probes = 0, safety = 0, other = 0 })
+  eq(f.winsaveview(), before)
+  eq(job.to, target)
+  eq(c.due, due)
+  c.advance(due)
+  assert(job.last > 1)
+  c.advance(1000)
+  eq(f.winsaveview(), target)
+end)
+
+test('clamped repeats avoid revisiting an exhausted destination', function()
+  require('lazy-windows').setup({ windows = { enable = false } })
+  local c = clock()
+  motion.clock = c
+  vim.wo.scroll = 20
+  for _, key in ipairs({ 'D', 'U', 'F', 'B' }) do
+    local down = key == 'D' or key == 'F'
+    f.winrestview({ lnum = down and 489 or 13, topline = down and 462 or 1, col = 0 })
+    local from = f.winsaveview()
+    local expected = reference(key, 0)
+    f.winrestview(from)
+    local action = '<C-' .. key .. '>'
+    scroll.move(action, 0)
+    local counts = traceViews(function()
+      for _ = 1, 5 do
+        scroll.move(action, 0)
+        c.advance(10)
+      end
+    end)
+    eq(counts.probes, 1)
+    eq(counts.other, 0)
+    c.advance(1000)
+    eq(f.winsaveview(), expected)
+    eq(c.live, 0)
+  end
+end)
+
+test('over-budget probe across a fold restores the visible frame', function()
+  require('lazy-windows').setup({ windows = { enable = false } })
+  local c = clock()
+  motion.clock = c
+  vim.wo.scroll = 20
+  vim.cmd('90,95fold')
+  vim.cmd('normal! gg')
+  scroll.move('<C-D>', 0)
+  scroll.move('<C-D>', 0)
+  local job = motion.current()
+  local before, target, due = f.winsaveview(), vim.deepcopy(job.to), c.due
+  eq(target.topline - before.topline, 39)
+  local counts = traceViews(function()
+    scroll.move('<C-D>', 0)
+  end)
+  eq({ counts.probes, counts.safety, counts.other }, { 1, 0, 1 })
+  eq(f.winsaveview(), before)
+  eq(job.to, target)
+  eq(c.due, due)
+  c.advance(1000)
+  eq(f.winsaveview(), target)
 end)
 
 test('unsafe repeat segment finishes immediately', function()

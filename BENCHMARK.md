@@ -1,5 +1,137 @@
 # Scroll and layout benchmark
 
+## Incremental rendering (Neovim 0.13.0)
+
+Use a local neoscroll.nvim checkout ($NS, c8d2997) and a long highlighted
+Lua file ($CFG, here cyberpunk/config.lua, SHA256 prefix 0c48fddca020d746).
+Install tokyonight.nvim, nvim-highlight-colors, indent-blankline.nvim and
+mini.indentscope in the lazy data directory or pass --plugin NAME=PATH.
+This fixture approximates the plugin stack, not a full editor session.
+
+```sh
+python3 tests/bench.py scroll --plugin neoscroll.nvim="$NS" --config-fixture "$CFG" \
+  --runs 3 --order alternate --tail-ms 1500 --variants pre,neoscroll --cases config --scenarios top,taps
+```
+
+Defaults now use 233d025 for pre and a 52x220 TUI (50 usable rows,
+scrolloff 8). Older results below use different geometry and revisions.
+Raw JSONL includes environment metadata. Server CPU includes instrumentation
+through 1500 ms after last input. Gaps between completed taps are reported separately as idle. Empty
+bursts and boundaries following incomplete taps are flagged; ambiguous
+boundaries are excluded from response and idle and can hide active stalls.
+Run `python3 -B tests/bench_test.py` to exercise these checks. PTY bytes measure
+output, not paints. Compare unequal holds per row, not by total cost.
+
+Before runtime edits, three alternating fresh runs (medians, CPU ms / bytes):
+line-one CTRL-D (25 rows) pre 177.3 / 475775 vs neoscroll 92.2 / 60927;
+ten CTRL-U at 300 ms (250 rows) pre 1307.8 / 1552728 vs neoscroll
+916.5 / 926570. Both finished at 26:34:0 and 81:105:0 respectively.
+
+Before the probe-return optimization (--variants candidate --scenarios top), three
+fresh runs gave 134.8 ms / 79949 bytes, same 25 viewport and 33 cursor
+rows. In the separate 40-row fake-clock test (scrolloff 8, 10 ms ticks),
+frame restores fell from 26/26 to 0/26 at line one and stayed 0/20
+mid-buffer. Both cases still use one destination probe, one safety check
+and initially one non-frame restore. Returning incrementally from the
+probe removes that last full restore in both cases. No counters are
+installed in timing runs.
+
+Diagnostic only: config/single ignoring WinScrolled, three runs per
+condition. Measuring the native destination before the timing window
+and replaying it instead of probing live barely changed median bytes
+(115675 to 115672). Omitting the now-redundant full restore in that replay
+reduced output to 82263. The runtime keeps the live native probe, returns
+incrementally and checks the full saved view before falling back.
+
+Repeat diagnostic (scroll=5, scrolloff=8): both pre and candidate use
+one probe and one safety check for an accepted extension. Visiting the
+pending target and returning incrementally reduces full restores from
+two to zero. A rejected probe that moves beyond the checked viewport
+still uses a full restore to avoid assuming uniform display rows. At a full
+two-unit lead all three counts are zero, with the next deadline unchanged.
+The existing guard already avoids this work; an almost-full lead still
+needs native measurement because a boundary can shorten the next step.
+
+At a clamped physical edge, five identical half-page or page repeats
+previously made five probes and ten restores. The first native no-op
+now establishes exhaustion for this job only: one probe and zero full
+restores in the test. Merely rejecting an over-budget extension never
+establishes exhaustion.
+
+### Held-key follow-up
+
+After the matrix below, compare the working tree immediately before
+and after incremental repeat restoration (three alternating runs,
+2250 ms tail, matching travel and endpoints). Median server CPU in ms:
+
+Fixture | held33 before / after | held15 before / after
+---|---:|---:
+Lua | 256.3 / 268.8 | 284.2 / 262.1
+Colors | 611.2 / 598.6 | 624.1 / 611.3
+Config | 344.3 / 366.0 | 368.2 / 320.3
+
+Median PTY bytes changed by -2.8% to +1.4%. Fewer full restores did
+not produce a consistent CPU, gap or release-latency win.
+
+### Integrated matrix (before held-key follow-up)
+
+Repeat the command above without --variants, --cases or --scenarios,
+using --tail-ms 3000 for all samples to accommodate long held motion.
+The short colors fixture cannot travel 250 rows. Three fresh runs per
+cell, alternating order; native is the endpoint reference. CPU ms / PTY
+bytes (both **per viewport row** for held and reverse, totals otherwise).
+Win = ignore WinScrolled; preset also ignores CursorMoved and hides cursor.
+Release is candidate minus pre in ms; step is median maximum viewport
+jump in rows. Final compares candidate with native (holds are capped
+and reversals start from the live view).
+
+Case | Pre | Candidate | Win | Preset | neoscroll | Release | Step | Final
+---|---:|---:|---:|---:|---:|---:|---:|---
+plain/single | 22.5/29527 | 23.9/27686 | 25.9/27686 | 26.1/29255 | 19.6/27414 | 0.8 | 1 | =
+plain/held33 | 0.9/1133 | 0.9/1109 | 0.9/1109 | 0.9/1122 | 0.6/1097 | 0.3 | 1 | diff
+plain/held15 | 1.1/1133 | 1.1/1109 | 1.0/1109 | 1.1/1122 | 0.6/1097 | -0.6 | 1 | diff
+plain/reverse | 0.7/1272 | 0.8/1166 | 0.8/1166 | 0.9/1261 | 0.8/1139 | 0.5 | 1 | diff
+plain/eof | 29.6/34337 | 19.6/24618 | 24.1/24618 | 24.6/24346 | 17.9/24305 | -0.4 | 1 | =
+plain/bof | 23.7/52082 | 24.5/27511 | 23.2/27511 | 24.6/28875 | 15.9/27239 | -0.7 | 1 | =
+plain/cursor | 20.2/18993 | 22.8/18993 | 18.5/18993 | 18.8/18781 | 15.8/18781 | -1.6 | 0 | =
+plain/top | 29.9/63110 | 21.4/28382 | 18.5/28380 | 22.0/29048 | 17.7/27197 | -0.1 | 2 | =
+plain/taps | 170.7/314350 | 186.4/296754 | 167.6/296754 | 182.6/311630 | 158.2/294034 | -0.2 | 1 | =
+lua/single | 84.9/154796 | 78.9/110177 | 73.0/110177 | 88.5/154524 | 76.4/109905 | 1.2 | 1 | =
+lua/held33 | 3.7/4958 | 3.4/4320 | 3.6/4320 | 3.6/4908 | 3.0/4395 | 0.3 | 2 | diff
+lua/held15 | 2.7/4875 | 3.8/4368 | 3.6/4324 | 2.5/4947 | 2.9/4396 | 1.3 | 2 | diff
+lua/reverse | 3.0/6981 | 2.7/4469 | 3.3/4469 | 2.8/6970 | 3.2/4447 | -0.6 | 1 | diff
+lua/eof | 139.4/307831 | 55.6/85133 | 49.7/85133 | 39.9/84861 | 47.5/84861 | -3.3 | 1 | =
+lua/bof | 144.6/752853 | 77.1/98957 | 51.6/98957 | 72.6/142270 | 51.8/98685 | -0.7 | 1 | =
+lua/cursor | 120.2/63018 | 37.1/63018 | 35.8/63018 | 37.1/62806 | 38.1/62806 | -2.0 | 0 | =
+lua/top | 146.3/994223 | 76.2/112869 | 77.6/113131 | 75.7/113160 | 64.3/108537 | -1.0 | 3 | =
+lua/taps | 794.9/1595507 | 739.1/1114438 | 637.1/1117789 | 551.4/1508042 | 786.3/1118420 | 0.2 | 2 | =
+colors/single | 239.7/202892 | 209.2/171423 | 99.3/68428 | 103.9/67095 | 95.9/65183 | -3.9 | 6 | =
+colors/held33 | 14.7/18289 | 13.9/11817 | 3.1/3038 | 3.3/3003 | 2.7/3357 | -2.4 | 3 | =
+colors/held15 | 14.6/17747 | 13.9/11736 | 3.0/3046 | 3.1/3035 | 2.4/3357 | -1.2 | 4 | =
+colors/reverse | 11.3/9434 | 11.5/7837 | 3.3/2269 | 3.6/3147 | 4.1/1975 | 3.1 | 3 | diff
+colors/eof | 26.0/5777 | 9.4/5777 | 10.0/5777 | 14.3/5745 | 6.0/5745 | -3.2 | 0 | =
+colors/bof | 45.6/14408 | 15.3/14408 | 16.9/14408 | 17.8/14328 | 10.1/14328 | -1.9 | 0 | =
+colors/cursor | 69.4/29078 | 27.3/29078 | 27.1/29078 | 24.9/28866 | 20.7/28866 | -2.2 | 0 | =
+colors/top | 240.3/203444 | 216.0/174114 | 81.3/65017 | 93.3/65106 | 92.8/65183 | 1.2 | 5 | =
+config/single | 185.3/115675 | 179.0/85856 | 159.0/84620 | 141.7/112612 | 139.4/84047 | 1.0 | 1 | =
+config/held33 | 4.6/4286 | 4.9/3969 | 4.0/3545 | 4.0/3858 | 3.2/3534 | -1.7 | 2 | diff
+config/held15 | 5.2/4325 | 5.3/3958 | 4.3/3561 | 4.4/3796 | 3.0/3552 | 4.1 | 2 | diff
+config/reverse | 6.4/6359 | 6.9/4576 | 5.4/4594 | 4.2/6328 | 5.2/3727 | 4.1 | 2 | diff
+config/eof | 167.0/112143 | 83.3/39785 | 86.7/39703 | 61.6/37958 | 57.2/37958 | -2.0 | 1 | =
+config/bof | 140.6/375055 | 107.7/62629 | 90.5/62629 | 81.9/82129 | 56.6/62357 | -3.0 | 1 | =
+config/cursor | 131.1/28186 | 65.5/28186 | 59.1/28186 | 44.7/27659 | 23.5/26059 | -2.2 | 0 | =
+config/top | 186.8/476091 | 129.0/76197 | 132.2/59466 | 108.5/55959 | 76.4/60927 | -2.2 | 3 | =
+config/taps | 1318.6/1551977 | 1302.6/1340727 | 913.3/914416 | 945.3/1204799 | 931.9/927532 | -0.1 | 2 | =
+
+Boundary output improved substantially on Lua and config, but parity
+is not met. On config/taps, ignoring WinScrolled narrowly beats neoscroll
+on median CPU and bytes, but defaults still cost more and the result does
+not generalize to held keys. Colors/single still jumps six rows by default.
+Positive release deltas are misses, not proof of a statistically significant
+regression. Tap timing flags affect neoscroll and preset; see the raw
+report before interpreting gaps. PTY measurements cannot verify visible
+continuity in a real terminal.
+
 ## Window pacing
 
 Run before editing the clock, then again with the candidate. Supply local

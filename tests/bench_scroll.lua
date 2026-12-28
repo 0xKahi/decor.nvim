@@ -16,23 +16,38 @@ local function write(path, value)
   assert(vim.uv.fs_rename(path .. '.tmp', path))
 end
 
+-- Only timers created by the measured scroll plugin; fixture plugins own theirs.
 local timers = {}
 local new_timer = vim.uv.new_timer
 vim.uv.new_timer = function(...)
   local t = new_timer(...)
-  table.insert(timers, t)
+  local source = debug.getinfo(2, 'S').source
+  if
+    source:find('lazy-windows/lua', 1, true)
+    or source:find('/lua/lazy-windows', 1, true)
+    or source:find('neoscroll', 1, true)
+  then
+    table.insert(timers, t)
+  end
   return t
 end
 
+-- Server process CPU (the TUI is a separate process), from the first motion key.
+local function cpu()
+  local u = vim.uv.getrusage()
+  return (u.utime.sec + u.stime.sec) * 1000 + (u.utime.usec + u.stime.usec) / 1000
+end
+local cpu_start, window_start
+
 local function plugin(name)
-  local path = vim.fn.stdpath('data') .. '/lazy/' .. name
-  assert(vim.uv.fs_stat(path), 'missing plugin ' .. path)
+  local path = spec.plugins[name]
+  assert(path and vim.uv.fs_stat(path), 'missing plugin ' .. name)
   vim.opt.rtp:prepend(path)
 end
 
 local function fixture()
-  if spec.case == 'colors' and spec.colors then
-    return vim.fn.readfile(spec.colors)
+  if spec.fixture and spec.fixture ~= vim.NIL then
+    return vim.fn.readfile(spec.fixture)
   end
   local lines = {}
   for i = 1, spec.case == 'colors' and 93 or 2000 do
@@ -51,11 +66,17 @@ local function main()
   assert(#a.nvim_list_uis() == 1, 'attached TUI required')
   assert(vim.o.lines == spec.rows and vim.o.columns == spec.columns)
   vim.cmd('set termguicolors nowrap scrolloff=8 number relativenumber cursorline signcolumn=yes laststatus=2')
-  if spec.case == 'colors' then
+  if spec.case == 'colors' or spec.case == 'config' then
     plugin('tokyonight.nvim')
     vim.cmd('colorscheme tokyonight')
     plugin('nvim-highlight-colors')
     require('nvim-highlight-colors').setup({ render = 'virtual', virtual_symbol_position = 'inline' })
+  end
+  if spec.case == 'config' then
+    plugin('indent-blankline.nvim')
+    require('ibl').setup({ scope = { show_start = false, show_end = false, show_exact_scope = false } })
+    plugin('mini.indentscope')
+    require('mini.indentscope').setup({ symbol = '╎', options = { try_as_border = true } })
   end
 
   local variant = spec.variant
@@ -65,7 +86,9 @@ local function main()
   elseif variant ~= 'native' then
     vim.opt.rtp:prepend(spec.rtp)
     local scroll = {}
-    if variant == 'preset' then
+    if variant == 'winscrolled' then
+      scroll = { ignored_events = { 'WinScrolled' } }
+    elseif variant == 'preset' then
       local defaults = require('lazy-windows.config')({}).smooth_scroll
       assert(
         defaults.hide_cursor ~= nil and defaults.ignored_events ~= nil,
@@ -85,8 +108,14 @@ local function main()
     vim.treesitter.start(buf, 'lua')
   end
   local win = a.nvim_get_current_win()
-  a.nvim_win_set_cursor(win, { spec.line, 0 })
-  vim.cmd('normal! zz')
+  if spec.anchor == 'bottom' then
+    a.nvim_win_set_cursor(win, { a.nvim_buf_line_count(buf), 0 })
+    vim.cmd('normal! zb')
+    a.nvim_win_set_cursor(win, { spec.line, 0 })
+  else
+    a.nvim_win_set_cursor(win, { spec.line, 0 })
+    vim.cmd('normal! zz')
+  end
   assert(vim.wo.scroll == spec.scroll, 'unexpected scroll ' .. vim.wo.scroll)
 
   local frames, last = {}, nil
@@ -106,7 +135,14 @@ local function main()
     end,
   })
 
+  vim.on_key(function(_, typed)
+    if not cpu_start and (typed == '\4' or typed == '\21') then
+      cpu_start, window_start = cpu(), now()
+    end
+  end)
+
   vim.keymap.set('n', '<F12>', function()
+    local cpu_ms, window_ms = cpu() - assert(cpu_start, 'no motion key seen'), now() - window_start
     local open, active = 0, 0
     for _, t in ipairs(timers) do
       if not t:is_closing() then
@@ -116,19 +152,28 @@ local function main()
         end
       end
     end
-    local marks = 0
-    for _, ns in pairs(a.nvim_get_namespaces()) do
-      marks = marks + #a.nvim_buf_get_extmarks(buf, ns, 0, -1, {})
+    local marks, namespaces = 0, {}
+    for name, ns in pairs(a.nvim_get_namespaces()) do
+      local n = #a.nvim_buf_get_extmarks(buf, ns, 0, -1, {})
+      marks = marks + n
+      if n > 0 then
+        namespaces[name] = n
+      end
     end
     write(spec.result, {
       start = spec.start,
       final = view(),
       frames = frames,
+      timers_created = #timers,
       timers_open = open,
       timers_active = active,
       height = a.nvim_win_get_height(win),
       line_count = a.nvim_buf_line_count(buf),
       extmarks = marks,
+      extmark_namespaces = namespaces,
+      cpu_ms = cpu_ms,
+      cpu_window_ms = window_ms,
+      parser = a.nvim_get_runtime_file('parser/lua.so', false)[1],
       modified = vim.bo[buf].modified,
     })
     vim.cmd('qa!')
