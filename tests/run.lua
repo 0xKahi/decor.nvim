@@ -48,7 +48,11 @@ function clock()
 end
 function test(name, fn)
   if package.loaded['decor'] then
-    require('decor').setup({ windows = { enable = false }, smooth_scroll = { enable = false } })
+    require('decor').setup({
+      illuminate = { enable = false },
+      windows = { enable = false },
+      smooth_scroll = { enable = false },
+    })
   end
   vim.cmd('silent! tabonly! | silent! only! | enew!')
   vim.cmd(

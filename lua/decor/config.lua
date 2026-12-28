@@ -1,5 +1,12 @@
 return function(opts)
   local c = vim.tbl_deep_extend('force', {
+    illuminate = {
+      enable = true,
+      delay = 100,
+      under_cursor = true,
+      ignore = { buftype = {}, filetype = { 'dirbuf', 'dirvish', 'fugitive' } },
+      keymaps = { next = '<a-n>', prev = '<a-p>', textobject = '<a-i>', toggle = false },
+    },
     windows = {
       enable = true,
       keymaps = {
@@ -53,11 +60,18 @@ return function(opts)
     limit == false or (type(limit) == 'number' and limit > 0 and limit % 1 == 0),
     'repeat_limit must be a positive integer or false'
   )
-  local ignore = c.windows.ignore
-  for k, list in pairs(ignore) do
-    ignore[k] = {}
-    for _, v in ipairs(list) do
-      ignore[k][v] = true
+  local delay = c.illuminate.delay
+  assert(
+    type(delay) == 'number' and delay >= 0 and delay < math.huge,
+    'illuminate.delay must be non-negative and finite'
+  )
+  assert(type(c.illuminate.under_cursor) == 'boolean', 'illuminate.under_cursor must be boolean')
+  for _, ignore in ipairs({ c.windows.ignore, c.illuminate.ignore }) do
+    for k, list in pairs(ignore) do
+      ignore[k] = {}
+      for _, v in ipairs(list) do
+        ignore[k][v] = true
+      end
     end
   end
   return c

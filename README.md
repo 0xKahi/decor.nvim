@@ -1,8 +1,8 @@
 # decor.nvim
 
 Decor automatically widens the focused split, lets you toggle a maximized view,
-and animates scrolling with familiar Neovim keys. You can use either feature
-on its own.
+animates scrolling, and highlights references to the symbol under the cursor.
+You can use each feature on its own.
 
 **Requires Neovim 0.13+**. No external dependencies.
 
@@ -65,6 +65,19 @@ of one. In a 40-row window, `<C-e>` moves four rows and `5<C-e>` moves five.
 Counts on half-page motions update Neovim's `'scroll'` option. Full-page
 motions leave it unchanged. The `z` motions use native counts and placement.
 
+### References
+
+| Key | Mode | Action | `illuminate.keymaps` field |
+| --- | --- | --- | --- |
+| `<a-n>` | Normal | Next reference | `next` |
+| `<a-p>` | Normal | Previous reference | `prev` |
+| `<a-i>` | Visual, operator-pending | Select the reference (e.g. `d<a-i>`) | `textobject` |
+| Unmapped | Normal | Toggle illumination | `toggle` |
+
+Jumps accept a count, respect `wrapscan`, and record your starting point for
+`CTRL-O`. Word jumps search the whole buffer. With a supporting language
+server, wait for the highlights before using reference actions.
+
 ## Configuration
 
 Pass only the options you want to change. With lazy.nvim, use the table
@@ -84,12 +97,12 @@ require('decor').setup({
 })
 ```
 
-Both `windows` and `smooth_scroll` accept these settings:
+All three features accept these settings, except where noted:
 
 | Setting | Effect |
 | --- | --- |
 | `enable = false` | Disable the entire feature. |
-| `animation.enable = false` | Keep the behavior but make movements instant. |
+| `animation.enable = false` | Make movements instant (`windows` and `smooth_scroll` only). |
 | `keymaps = false` | Skip all mappings for this feature. |
 | `keymaps = { action = false }` | Leave one action unmapped. Replace `action` with a field from the tables above. |
 | `keymaps = { action = '<leader>x' }` | Replace one default mapping. |
@@ -103,6 +116,13 @@ and removes only mappings still owned by Decor.
 
 ```lua
 require('decor').setup({
+  illuminate = {
+    enable = true,
+    delay = 100,
+    under_cursor = true,
+    ignore = { buftype = {}, filetype = { 'dirbuf', 'dirvish', 'fugitive' } },
+    keymaps = { next = '<a-n>', prev = '<a-p>', textobject = '<a-i>', toggle = false },
+  },
   windows = {
     enable = true,
     keymaps = {
@@ -143,6 +163,24 @@ require('decor').setup({
 
 </details>
 
+### Reference highlighting
+
+After `illuminate.delay` milliseconds, Decor asks all attached language servers
+that support document highlights for references in the current buffer. If none
+support them, Decor matches the exact keyword (case-sensitive) in visible lines
+across this tab's windows. An empty or failed server reply does not trigger a
+word search.
+
+Set `under_cursor = false` to omit the current reference. Lists in
+`illuminate.ignore.filetype` and `illuminate.ignore.buftype` replace their
+defaults; use `{}` to clear a list. Style `DecorIlluminateText`,
+`DecorIlluminateRead` and `DecorIlluminateWrite` independently; they link to
+the corresponding `LspReference*` groups by default.
+
+Call `require('decor.illuminate').toggle()` to turn highlighting and reference
+actions off or on until the next setup. To disable them altogether, use
+`illuminate = { enable = false }`.
+
 ### Automatic split width
 
 Decor aims for the larger of an equal share of the available width and
@@ -170,7 +208,7 @@ discards pending motions and starts from the visible position.
 
 ### Animation and performance
 
-Durations are in milliseconds. Use `0` for instant movement. Both features
+Durations are in milliseconds. Use `0` for instant movement. Window and scroll animations
 share one timer but accept independent frame rates (positive, finite numbers)
 and easing curves (`linear` or `in_out_sine`). The time for `zt`, `zz`, and
 `zb` scales with distance relative to a half page.
@@ -195,8 +233,16 @@ require('decor').setup({
 requires a UI that supports transparent cursor highlights. The two events
 shown are the only ones Decor can suppress. Suppressed events aren't replayed,
 so other plugins' decorations may stay stale until the next movement.
+Decor keeps its own reference highlights steady during the animation and
+refreshes them after scrolling stops, even when both events are suppressed.
 
 ## Migration
+
+**From vim-illuminate:** Disable vim-illuminate and its mappings first to avoid
+duplicate requests and highlights. Move `delay` and `under_cursor` into
+`illuminate`, and `filetypes_denylist` into `illuminate.ignore.filetype`.
+Decor replaces existing global mappings on its default keys. Remap them or set
+`illuminate.keymaps = false` before restarting Neovim.
 
 **From windows.nvim or neoscroll.nvim:** Disable the old plugins and their
 custom mappings, configure Decor, then restart Neovim. Remove `middleclass`
@@ -239,4 +285,5 @@ Thanks to [anuvyklack](https://github.com/anuvyklack) and the contributors to
 [windows.nvim](https://github.com/anuvyklack/windows.nvim) for the split
 resizing and maximization logic, and to [karb94](https://github.com/karb94)
 and the contributors to [neoscroll.nvim](https://github.com/karb94/neoscroll.nvim)
-for smooth scrolling.
+for smooth scrolling. Reference highlighting and navigation are inspired by
+[RRethy/vim-illuminate](https://github.com/RRethy/vim-illuminate).

@@ -103,7 +103,7 @@ test('zoom and equalization', function()
 end)
 test('README exclusions', function()
   vim.cmd('vsplit | vertical resize 40')
-  local example = table.concat(vim.fn.readfile('README.md'), '\n'):match('## Partial overrides.-```lua(.-)```')
+  local example = table.concat(vim.fn.readfile('README.md'), '\n'):match('## Configuration.-```lua(.-)```')
   assert(loadstring(example))()
   for _, opt in ipairs({ 'ft=neo-tree', 'ft= bt=quickfix' }) do
     vim.cmd('wincmd l')
