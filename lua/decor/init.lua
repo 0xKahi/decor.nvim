@@ -10,7 +10,10 @@ function M.setup(opts)
   if package.loaded['decor.animate'] then
     require('decor.animate').cancel()
   end
-  for _, mode in ipairs({ 'n', 'x' }) do
+  if package.loaded['decor.illuminate'] then
+    require('decor.illuminate').reset()
+  end
+  for _, mode in ipairs({ 'n', 'x', 'o' }) do
     for _, current in ipairs(a.nvim_get_keymap(mode)) do
       if maps[current.callback] then
         vim.keymap.del(mode, current.lhs)
@@ -28,6 +31,41 @@ function M.setup(opts)
   end
   local function on(events, fn)
     a.nvim_create_autocmd(events, { group = group, callback = fn })
+  end
+  if c.illuminate.enable then
+    local light = require('decor.illuminate')
+    local keys = c.illuminate.keymaps
+    if keys then
+      map('n', keys.next, function()
+        require('decor.illuminate.jump').move(1)
+      end)
+      map('n', keys.prev, function()
+        require('decor.illuminate.jump').move(-1)
+      end)
+      map({ 'x', 'o' }, keys.textobject, function()
+        require('decor.illuminate.jump').select()
+      end)
+      map('n', keys.toggle, function()
+        light.toggle()
+      end)
+    end
+    on({
+      'CursorMoved',
+      'CursorMovedI',
+      'TextChanged',
+      'TextChangedI',
+      'TextChangedP',
+      'BufEnter',
+      'WinEnter',
+      'FileType',
+      'LspAttach',
+      'LspDetach',
+      'WinScrolled',
+    }, light.event)
+    on('ColorScheme', light.groups)
+    require('decor.animate').on_settle = light.settle
+    light.groups()
+    light.event()
   end
   if c.windows.enable then
     local keys = c.windows.keymaps

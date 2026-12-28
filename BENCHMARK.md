@@ -1,4 +1,25 @@
-# Scroll and layout benchmark
+# Decor benchmarks
+
+## Reference illumination (Neovim 0.13.0)
+
+```sh
+nvim --headless -u NONE -i NONE -l tests/bench_illuminate.lua
+```
+
+Median milliseconds over 500 refreshes after 50 warmups, no language server.
+The viewport starts halfway through each buffer and shows 40 lines of
+`foo bar foo` (80 marks). The injected clock skips the delay. Lookup runs
+from timer expiry through the visible word scan; draw includes replacing
+the extmarks, not UI rendering.
+
+| Buffer lines | Lookup (ms) | Draw (ms) |
+| ---: | ---: | ---: |
+| 1,000 | 0.0228 | 0.0457 |
+| 10,000 | 0.0226 | 0.0468 |
+| 100,000 | 0.0232 | 0.0457 |
+
+With the viewport fixed, a 100× increase in buffer length had no appreciable
+effect on lookup or draw time. Explicit whole-buffer jumps are not measured.
 
 ## Incremental rendering (Neovim 0.13.0)
 

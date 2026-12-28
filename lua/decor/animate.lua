@@ -21,6 +21,9 @@ function M.cancel()
   if job and job.release then
     job.release()
   end
+  if job and job.kind == 'scroll' and M.on_settle then
+    M.on_settle()
+  end
 end
 -- Invert the easing curve to wake only when another whole row is due.
 local function scrollStep(job, elapsed)
