@@ -7,7 +7,7 @@ Coordinate animated scrolling and resizing without leaving background work or ch
 ## Requirements
 
 ### Requirement: Independent setup
-The plugin SHALL run on Neovim 0.13+ without external dependencies. Setup SHALL enable window management, smooth scrolling and illumination by default, allow each to be disabled independently and replace prior registrations without duplication.
+The plugin SHALL run on Neovim 0.13+ without external dependencies. Setup SHALL enable window management, smooth scrolling, illumination and indent guides by default, allow each to be disabled independently and replace prior registrations without duplication.
 
 #### Scenario: Scroll only
 - **WHEN** setup runs twice with window management and illumination disabled
@@ -20,6 +20,14 @@ The plugin SHALL run on Neovim 0.13+ without external dependencies. Setup SHALL 
 #### Scenario: Illumination only
 - **WHEN** window management and scrolling are disabled
 - **THEN** references are highlighted and navigable, and the plugin owns no window or scroll mappings
+
+#### Scenario: Indent only
+- **WHEN** window management, scrolling and illumination are disabled
+- **THEN** indent guides work and the plugin installs no mappings
+
+#### Scenario: Indent disabled
+- **WHEN** setup runs again with `ibl.enable = false`
+- **THEN** all guides disappear and no indent drawing or event handling remains
 
 ### Requirement: Declarative feature settings
 Setup SHALL accept `windows`, `smooth_scroll` and `illuminate` tables with independent `enable` and `keymaps` settings, plus `animation` for the first two. Each feature SHALL inherit default mappings for omitted actions, replace an action's key with a supplied string and skip an action set to false. Setting `keymaps = false` SHALL suppress only that feature's mappings. Repeated setup SHALL remove only plugin-owned registrations and start from fresh defaults.
@@ -76,3 +84,14 @@ The plugin SHALL prevent stale frames from modifying another window, buffer or t
 #### Scenario: Invalidated target
 - **WHEN** the target closes, changes buffer or leaves the active tab
 - **THEN** pending frames are cancelled without invalid-window errors or modifications to the replacement view
+
+### Requirement: Indent feature settings
+Setup SHALL accept an `ibl` table with `enable` and appearance settings but no mappings or animation. Repeated setup SHALL start from fresh indent defaults. Invalid indent settings SHALL be rejected before any existing registration changes.
+
+#### Scenario: Fresh indent defaults
+- **WHEN** setup runs with custom indent settings and then again with empty options
+- **THEN** guides use the default appearance and exclusions
+
+#### Scenario: Rejected settings
+- **WHEN** setup receives an invalid indent setting while Decor is already active
+- **THEN** it raises an error and the previous mappings, events and guides keep working

@@ -1,10 +1,10 @@
-# Spec Delta
+# indent-scope Specification
 
 ## Purpose
 
 Help users see the code block around the cursor by emphasizing the indent guide that belongs to its syntax scope.
 
-## ADDED Requirements
+## Requirements
 
 ### Requirement: Scope guide
 When a supported scope contains the cursor, the plugin SHALL highlight one guide column on the lines below the scope's first line through its last. The column SHALL be the smaller indentation of the scope's first and last lines. It SHALL NOT underline scope boundaries or restyle inlay hints.
@@ -37,7 +37,7 @@ The plugin SHALL use the innermost enclosing syntax node whose type is a scope f
 - **THEN** scope selection uses the embedded language
 
 ### Requirement: Scope appearance
-Scope highlighting SHALL accept one group or a list selected by scope level, and MAY use its own guide character. Setting `indent.scope.enable` to false SHALL remove scope highlighting while keeping indent guides.
+Scope highlighting SHALL accept one group or a list selected by scope level, and MAY use its own guide character. Setting `ibl.scope.enable` to false SHALL remove scope highlighting while keeping indent guides.
 
 #### Scenario: Scope disabled
 - **WHEN** scope highlighting is disabled

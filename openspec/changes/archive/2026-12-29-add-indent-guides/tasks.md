@@ -3,7 +3,7 @@
 ## 1. Configuration and lifecycle
 
 - [x] 1.1 Repair the `README exclusions` test in `tests/windows_test.lua`, which looks for a `## Partial overrides` heading removed in 2c930cb and stops the suite. Point it at the current README configuration example and fix any failures it was hiding; verify the full suite passes before feature work starts.
-- [x] 1.2 Add `indent` defaults, set normalization and validation to `lua/decor/config.lua`. Verify in `tests/setup_test.lua` that partial overrides, extended and removed ignore entries, fresh defaults, invalid characters and unmodified user tables behave as specified.
+- [x] 1.2 Add `ibl` defaults, set normalization and validation to `lua/decor/config.lua`. Verify in `tests/setup_test.lua` that partial overrides, extended and removed ignore entries, fresh defaults, invalid characters and unmodified user tables behave as specified.
 - [x] 1.3 Register and tear down the feature in `lua/decor/init.lua`, loading `lua/decor/indent/init.lua` only when enabled. Disable it in the shared fixture in `tests/run.lua`; verify repeated setup, indent-only setup and disabling leave no duplicate events, mappings or provider output.
 
 ## 2. Indent layout

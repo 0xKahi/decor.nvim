@@ -17,7 +17,7 @@ local function main()
     illuminate = { enable = false },
     windows = { enable = false },
     smooth_scroll = { ignored_events = spec.scenario == 'quiet' and { 'WinScrolled', 'CursorMoved' } or {} },
-    indent = { enable = spec.variant == 'decor' },
+    ibl = { enable = spec.variant == 'decor' },
   })
   if spec.variant == 'ibl' then
     vim.opt.rtp:prepend(spec.ibl)

@@ -120,7 +120,7 @@ return function(fn, opts)
       })
       -- Setup with only the feature under test.
       function _G.setup(indent)
-        require('decor').setup({ illuminate = { enable = false }, windows = { enable = false }, smooth_scroll = { enable = false }, indent = indent })
+        require('decor').setup({ illuminate = { enable = false }, windows = { enable = false }, smooth_scroll = { enable = false }, ibl = indent })
       end]])
     fn(t)
     local messages = t.lua([[return vim.v.errmsg .. vim.api.nvim_exec2('messages', { output = true }).output]])

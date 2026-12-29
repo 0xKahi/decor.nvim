@@ -69,7 +69,7 @@ Adapt ibl's node table rather than using `locals` queries or indentation. The us
 ### 6. Configuration
 
 ```lua
-indent = {
+ibl = {
   enable = true,
   char = '▎',                 -- string or list
   tab_char = nil,             -- string or list; falls back to listchars, then char
@@ -92,7 +92,7 @@ indent = {
 }
 ```
 
-Use Decor's names (`enable`, `ignore.filetype`), not ibl aliases. Normalize `ignore` and scope include/exclude lists to sets. User entries extend defaults and `name = false` removes one, because replacing the list would silently re-enable guides in help and other special buffers. `windows.ignore` has empty defaults and is unchanged. Validate everything before setup changes existing registrations.
+The table is named after the plugin it replaces, like `illuminate`. Inside it, use Decor's names (`enable`, `ignore.filetype`), not indent-blankline's. Normalize `ignore` and scope include/exclude lists to sets. User entries extend defaults and `name = false` removes one, because replacing the list would silently re-enable guides in help and other special buffers. `windows.ignore` has empty defaults and is unchanged. Validate everything before setup changes existing registrations.
 
 ### 7. Highlights
 
@@ -113,4 +113,4 @@ Setup installs the provider, or an empty one when disabled, clears caches, advan
 
 ## Migration Plan
 
-Disable indent-blankline.nvim, translate options using the README table and restart. To roll back, set `indent.enable = false` and restore the old plugin.
+Disable indent-blankline.nvim, translate options using the README table and restart. To roll back, set `ibl.enable = false` and restore the old plugin.

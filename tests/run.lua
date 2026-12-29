@@ -52,7 +52,7 @@ function test(name, fn)
       illuminate = { enable = false },
       windows = { enable = false },
       smooth_scroll = { enable = false },
-      indent = { enable = false },
+      ibl = { enable = false },
     })
   end
   vim.cmd('silent! tabonly! | silent! only! | enew!')

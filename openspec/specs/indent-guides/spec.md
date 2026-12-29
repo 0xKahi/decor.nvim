@@ -1,10 +1,10 @@
-# Spec Delta
+# indent-guides Specification
 
 ## Purpose
 
 Show indentation levels as vertical guides that stay correct while editing and scrolling, without changing buffer contents.
 
-## ADDED Requirements
+## Requirements
 
 ### Requirement: Guides at each indent level
 The plugin SHALL draw a guide at the start of each indent level in a line's leading whitespace. Levels SHALL follow `shiftwidth`, `tabstop` and `vartabstop`, with `shiftwidth=0` using the stops of `vartabstop`, or `tabstop` when that is empty. Guides SHALL NOT modify buffer text, undo history or the modified flag.
@@ -26,7 +26,7 @@ The plugin SHALL draw a guide at the start of each indent level in a line's lead
 - **THEN** visible guides move to the new levels on the next redraw
 
 ### Requirement: Smart indent cap
-With `indent.smart_cap` enabled, which SHALL be the default, the plugin SHALL omit extra guides inside alignment whitespace that goes deeper than the surrounding indentation. Disabling it SHALL draw every level.
+With `ibl.smart_cap` enabled, which SHALL be the default, the plugin SHALL omit extra guides inside alignment whitespace that goes deeper than the surrounding indentation. Disabling it SHALL draw every level.
 
 #### Scenario: Aligned continuation
 - **WHEN** a line indented by 2 is followed by a continuation aligned at 12, with shiftwidth 2
@@ -93,7 +93,7 @@ Guides SHALL stay aligned with buffer indentation in horizontally scrolled windo
 - **THEN** no guide overwrites the fold text
 
 ### Requirement: Ignored buffers
-The plugin SHALL draw no guides in filetypes or buftypes listed in `indent.ignore`. User lists SHALL extend the defaults, and setting an entry to false SHALL remove it. Each part of a dotted filetype SHALL be checked.
+The plugin SHALL draw no guides in filetypes or buftypes listed in `ibl.ignore`. User lists SHALL extend the defaults, and setting an entry to false SHALL remove it. Each part of a dotted filetype SHALL be checked.
 
 #### Scenario: Default exclusions
 - **WHEN** a help, terminal, quickfix, prompt or nofile buffer is shown

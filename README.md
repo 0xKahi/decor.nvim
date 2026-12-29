@@ -106,7 +106,7 @@ These settings work the same in every feature, except where noted:
 | --- | --- |
 | `enable = false` | Disable the entire feature. |
 | `animation.enable = false` | Make movements instant (`windows` and `smooth_scroll` only). |
-| `keymaps = false` | Skip all mappings for this feature (`indent` has none). |
+| `keymaps = false` | Skip all mappings for this feature (`ibl` has none). |
 | `keymaps = { action = false }` | Leave one action unmapped. Replace `action` with a field from the tables above. |
 | `keymaps = { action = '<leader>x' }` | Replace one default mapping. |
 
@@ -161,7 +161,7 @@ require('decor').setup({
       duration = { half_page = 250, page = 450, scroll = 100 },
     },
   },
-  indent = {
+  ibl = {
     enable = true,
     char = '▎',
     tab_char = nil,
@@ -213,13 +213,14 @@ actions off or on until the next setup. To disable them altogether, use
 
 ### Indent guides
 
-Guides follow `'shiftwidth'`, `'tabstop'` and `'vartabstop'`, and continue
-through blank lines, wrapped lines with `'breakindent'`, and horizontally
-scrolled windows. They are drawn on screen only and never change the buffer.
+Configure guides in the `ibl` table. They follow `'shiftwidth'`, `'tabstop'`
+and `'vartabstop'`, and continue through blank lines, wrapped lines with
+`'breakindent'`, and horizontally scrolled windows. They are drawn on screen
+only and never change the buffer.
 
 ```lua
 require('decor').setup({
-  indent = {
+  ibl = {
     char = { '│', '┊' },
     highlight = { 'Comment', 'NonText' },
     ignore = { filetype = { 'markdown', help = false } },
@@ -227,7 +228,7 @@ require('decor').setup({
 })
 ```
 
-| `indent` option | Effect |
+| `ibl` option | Effect |
 | --- | --- |
 | `char`, `tab_char` | Guide on spaces and tabs: a string, or a list cycled by level. Each must fit one cell; `''` hides the guide. Without `tab_char`, tabs use `'listchars'` if `'list'` is set, then `char`. |
 | `highlight`, `whitespace.highlight` | Highlight groups for guides and the space between them, as a name or a list cycled by level. |
@@ -256,7 +257,7 @@ for the language.** Without one, you still get plain guides.
 
 ```lua
 require('decor').setup({
-  indent = {
+  ibl = {
     scope = {
       char = '┃',
       highlight = { 'Function', 'Label' },
@@ -346,14 +347,14 @@ your options and restart Neovim. A typical configuration becomes:
 --   exclude = { filetypes = { 'dashboard' } },
 -- })
 require('decor').setup({
-  indent = {
+  ibl = {
     char = '│',
     ignore = { filetype = { 'dashboard' } },
   },
 })
 ```
 
-| indent-blankline.nvim | `indent` option |
+| indent-blankline.nvim | `ibl` option |
 | --- | --- |
 | `enabled`, `scope.enabled` | `enable`, `scope.enable` |
 | `indent.char`, `indent.tab_char`, `indent.highlight` | `char`, `tab_char`, `highlight` |
@@ -366,7 +367,7 @@ require('decor').setup({
 | `debounce`, `viewport_buffer`, `priority`, hooks, per-buffer setup, `:IBL*` commands | None |
 
 Your `Ibl*` highlight groups keep working. To roll back, set
-`indent = { enable = false }`, enable indent-blankline.nvim and restart.
+`ibl = { enable = false }`, enable indent-blankline.nvim and restart.
 
 **From vim-illuminate:** Disable vim-illuminate and its mappings first to avoid
 duplicate requests and highlights. Move `delay` and `under_cursor` into

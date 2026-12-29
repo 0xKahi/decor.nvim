@@ -42,7 +42,7 @@ local function strings(path, value, check, message)
 end
 
 local function indent(user)
-  assert(user == nil or type(user) == 'table', 'indent must be a table')
+  assert(user == nil or type(user) == 'table', 'ibl must be a table')
   local c = vim.tbl_deep_extend('force', {
     enable = true,
     char = '▎',
@@ -64,7 +64,7 @@ local function indent(user)
   for _, path in ipairs({ 'whitespace', 'scope', 'ignore', 'scope.include', 'scope.exclude' }) do
     assert(
       type(vim.tbl_get(c, unpack(vim.split(path, '.', { plain = true })))) == 'table',
-      'indent.' .. path .. ' must be a table'
+      'ibl.' .. path .. ' must be a table'
     )
   end
   for path, value in pairs({
@@ -75,10 +75,10 @@ local function indent(user)
     ['scope.enable'] = c.scope.enable,
     ['scope.injected_languages'] = c.scope.injected_languages,
   }) do
-    assert(type(value) == 'boolean', 'indent.' .. path .. ' must be boolean')
+    assert(type(value) == 'boolean', 'ibl.' .. path .. ' must be boolean')
   end
   for path, value in pairs({ char = c.char, tab_char = c.tab_char, ['scope.char'] = c.scope.char }) do
-    strings('indent.' .. path, value, function(char)
+    strings('ibl.' .. path, value, function(char)
       return vim.fn.strdisplaywidth(char) <= 1
     end, 'must be at most one cell wide')
   end
@@ -87,12 +87,12 @@ local function indent(user)
     ['whitespace.highlight'] = c.whitespace.highlight,
     ['scope.highlight'] = c.scope.highlight,
   }) do
-    strings('indent.' .. path, value, function(name)
+    strings('ibl.' .. path, value, function(name)
       return name ~= ''
     end, 'must name highlight groups')
   end
   c.ignore = {
-    filetype = set('indent.ignore.filetype', {
+    filetype = set('ibl.ignore.filetype', {
       'lspinfo',
       'packer',
       'checkhealth',
@@ -103,12 +103,12 @@ local function indent(user)
       'TelescopeResults',
       '',
     }, c.ignore.filetype),
-    buftype = set('indent.ignore.buftype', { 'terminal', 'nofile', 'quickfix', 'prompt' }, c.ignore.buftype),
+    buftype = set('ibl.ignore.buftype', { 'terminal', 'nofile', 'quickfix', 'prompt' }, c.ignore.buftype),
   }
-  c.scope.include = { node_type = sets('indent.scope.include.node_type', {}, c.scope.include.node_type) }
+  c.scope.include = { node_type = sets('ibl.scope.include.node_type', {}, c.scope.include.node_type) }
   c.scope.exclude = {
-    language = set('indent.scope.exclude.language', {}, c.scope.exclude.language),
-    node_type = sets('indent.scope.exclude.node_type', {
+    language = set('ibl.scope.exclude.language', {}, c.scope.exclude.language),
+    node_type = sets('ibl.scope.exclude.node_type', {
       ['*'] = { 'source_file', 'program' },
       lua = { 'chunk' },
       python = { 'module' },
@@ -193,6 +193,6 @@ return function(opts)
       end
     end
   end
-  c.indent = indent((opts or {}).indent)
+  c.ibl = indent((opts or {}).ibl)
   return c
 end

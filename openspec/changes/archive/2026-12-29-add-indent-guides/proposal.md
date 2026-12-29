@@ -6,14 +6,14 @@ Indent guides currently need indent-blankline.nvim, which refreshes from editor 
 
 ## What Changes
 
-- Add an `indent` feature, enabled by default, alongside `windows`, `smooth_scroll` and `illuminate`.
+- Add indent guides, configured in `ibl`, enabled by default, alongside `windows`, `smooth_scroll` and `illuminate`.
 - Draw guides for space, tab and mixed indentation, including blank lines, wrapped lines and horizontally scrolled windows. Respect `listchars` and support per-level characters and highlights.
 - Highlight the guide of the treesitter scope around the cursor, independently in each window.
 - Skip configurable filetypes and buftypes, with defaults matching indent-blankline.
 - Keep guides and scope current when scroll event suppression is enabled.
 - Document migration from indent-blankline.nvim. Users upgrading Decor with that plugin installed must disable one of the two.
 
-Out of scope: scope start/end underlines, inlay hint restyling, hooks, per-buffer configuration, user commands and `ibl` option aliases. Personal dotfiles are not edited.
+Out of scope: scope start/end underlines, inlay hint restyling, hooks, per-buffer configuration, user commands and indent-blankline option aliases. Personal dotfiles are not edited.
 
 ## Capabilities
 

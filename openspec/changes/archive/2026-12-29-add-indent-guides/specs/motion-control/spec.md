@@ -22,13 +22,13 @@ The plugin SHALL run on Neovim 0.13+ without external dependencies. Setup SHALL 
 - **THEN** indent guides work and the plugin installs no mappings
 
 #### Scenario: Indent disabled
-- **WHEN** setup runs again with `indent.enable = false`
+- **WHEN** setup runs again with `ibl.enable = false`
 - **THEN** all guides disappear and no indent drawing or event handling remains
 
 ## ADDED Requirements
 
 ### Requirement: Indent feature settings
-Setup SHALL accept an `indent` table with `enable` and appearance settings but no mappings or animation. Repeated setup SHALL start from fresh indent defaults. Invalid indent settings SHALL be rejected before any existing registration changes.
+Setup SHALL accept an `ibl` table with `enable` and appearance settings but no mappings or animation. Repeated setup SHALL start from fresh indent defaults. Invalid indent settings SHALL be rejected before any existing registration changes.
 
 #### Scenario: Fresh indent defaults
 - **WHEN** setup runs with custom indent settings and then again with empty options

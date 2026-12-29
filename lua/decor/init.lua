@@ -67,8 +67,8 @@ function M.setup(opts)
     light.groups()
     light.event()
   end
-  if c.indent.enable then
-    require('decor.indent').setup(c.indent, group)
+  if c.ibl.enable then
+    require('decor.indent').setup(c.ibl, group)
   elseif package.loaded['decor.indent'] then
     require('decor.indent').disable()
   end

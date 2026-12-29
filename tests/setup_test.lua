@@ -37,7 +37,7 @@ test('registration', function()
       illuminate = { enable = false },
       windows = { enable = false },
       smooth_scroll = { animation = { duration = { half_page = 12 } } },
-      indent = { enable = false },
+      ibl = { enable = false },
     })
   end
   assert(vim.fn.maparg('<C-D>', 'n') ~= '')
@@ -63,7 +63,7 @@ test('illumination registration and ownership', function()
     p.setup({
       windows = { enable = false },
       smooth_scroll = { enable = false },
-      indent = { enable = false },
+      ibl = { enable = false },
       illuminate = { keymaps = keys },
     })
   end
@@ -119,16 +119,16 @@ test('invalid fps', function()
   end
 end)
 
-test('indent options', function()
+test('ibl options', function()
   local overrides = {
     highlight = { 'One', 'Two' },
     ignore = { filetype = { 'markdown', help = false }, buftype = { 'acwrite' } },
     scope = { exclude = { language = { 'vim' }, node_type = { lua = { 'block', chunk = false }, c = { 'x' } } } },
   }
   local copy = vim.deepcopy(overrides)
-  p.setup({ indent = overrides })
+  p.setup({ ibl = overrides })
   eq(overrides, copy)
-  local c = p.config.indent
+  local c = p.config.ibl
   eq({ c.char, c.tab_char, c.highlight, c.smart_cap }, { '▎', nil, { 'One', 'Two' }, true })
   eq(
     { c.ignore.filetype.markdown, c.ignore.filetype.help, c.ignore.filetype.man, c.ignore.filetype[''] },
@@ -143,39 +143,39 @@ test('indent options', function()
     c = { x = true },
   })
   p.setup()
-  c = p.config.indent
+  c = p.config.ibl
   eq({ c.highlight, c.ignore.filetype.markdown, c.ignore.filetype.help }, { 'DecorIndent', nil, true })
   eq(c.scope.exclude.node_type.lua, { chunk = true })
 end)
-test('invalid indent options', function()
-  p.setup({ indent = { char = '|' } })
+test('invalid ibl options', function()
+  p.setup({ ibl = { char = '|' } })
   local events = #vim.api.nvim_get_autocmds({ group = 'Decor' })
   for name, options in pairs({
-    ['indent.char'] = { { char = {} }, { char = 'ab' }, { char = { 'a', '界' } }, { char = 1 } },
-    ['indent.tab_char'] = { { tab_char = {} }, { tab_char = '->' } },
-    ['indent.scope.char'] = { { scope = { char = 'ab' } } },
-    ['indent.highlight'] = { { highlight = {} }, { highlight = '' }, { highlight = { 1 } } },
-    ['indent.enable'] = { { enable = 1 } },
-    ['indent.scope'] = { { scope = false } },
-    ['indent.smart_cap'] = { { smart_cap = 'yes' } },
-    ['indent.ignore.filetype'] = { { ignore = { filetype = 'help' } }, { ignore = { filetype = { help = 1 } } } },
-    ['indent.scope.exclude.node_type.lua'] = { { scope = { exclude = { node_type = { lua = 'chunk' } } } } },
+    ['ibl.char'] = { { char = {} }, { char = 'ab' }, { char = { 'a', '界' } }, { char = 1 } },
+    ['ibl.tab_char'] = { { tab_char = {} }, { tab_char = '->' } },
+    ['ibl.scope.char'] = { { scope = { char = 'ab' } } },
+    ['ibl.highlight'] = { { highlight = {} }, { highlight = '' }, { highlight = { 1 } } },
+    ['ibl.enable'] = { { enable = 1 } },
+    ['ibl.scope'] = { { scope = false } },
+    ['ibl.smart_cap'] = { { smart_cap = 'yes' } },
+    ['ibl.ignore.filetype'] = { { ignore = { filetype = 'help' } }, { ignore = { filetype = { help = 1 } } } },
+    ['ibl.scope.exclude.node_type.lua'] = { { scope = { exclude = { node_type = { lua = 'chunk' } } } } },
   }) do
     for _, option in ipairs(options) do
-      local ok, err = pcall(p.setup, { indent = option })
+      local ok, err = pcall(p.setup, { ibl = option })
       eq(ok, false)
       assert(tostring(err):find(name, 1, true), err)
     end
   end
-  eq(pcall(p.setup, { indent = true }), false)
-  eq(p.config.indent.char, '|')
+  eq(pcall(p.setup, { ibl = true }), false)
+  eq(p.config.ibl.char, '|')
   eq(#vim.api.nvim_get_autocmds({ group = 'Decor' }), events)
   assert(vim.fn.maparg('<C-D>', 'n') ~= '')
 end)
 test('indent loads on demand', function()
   package.loaded['decor.indent'] = nil
   local maps = #vim.api.nvim_get_keymap('') -- the fixture disables every feature
-  p.setup({ illuminate = { enable = false }, indent = { enable = false } })
+  p.setup({ illuminate = { enable = false }, ibl = { enable = false } })
   eq(package.loaded['decor.indent'], nil)
   p.setup({ illuminate = { enable = false }, windows = { enable = false }, smooth_scroll = { enable = false } })
   assert(package.loaded['decor.indent'])
@@ -184,7 +184,7 @@ test('indent loads on demand', function()
     illuminate = { enable = false },
     windows = { enable = false },
     smooth_scroll = { enable = false },
-    indent = { enable = false },
+    ibl = { enable = false },
   })
   eq(vim.api.nvim_get_autocmds({ group = 'Decor' }), {})
 end)
