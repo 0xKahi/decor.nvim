@@ -1,0 +1,53 @@
+local tui = dofile('tests/tui.lua')
+local readme = table.concat(vim.fn.readfile('README.md'), '\n')
+local function example(heading)
+  return assert(readme:match('\n' .. vim.pesc(heading) .. '.-```lua(.-)```'), heading)
+end
+
+test('README defaults', function()
+  local p = require('decor')
+  p.setup()
+  local defaults = p.config
+  assert(loadstring(example('<summary>All default options</summary>')))()
+  eq(p.config, defaults)
+end)
+
+test('README examples run in a clean session', function()
+  local code = { 'local x = {', '  a = {', '    1,', '  },', '}' }
+  local count = 0
+  for block in readme:gmatch('```lua(.-)```') do
+    count = count + 1
+    tui(function(t)
+      t.lua(block:find('^%s*return') and 'return 1' or block)
+    end)
+  end
+  assert(count >= 8)
+  tui(function(t)
+    t.lua(example('### Indent guides'))
+    t.buf(code, 'lua', 'set columns=40')
+    t.cells({ 'local x = {', '│ a = {', '│ ┊ 1,', '│ },', '}' })
+    t.lua('vim.bo.filetype = "markdown"')
+    t.cells(code)
+    t.lua('vim.bo.filetype = "help"')
+    t.cells({ 'local x = {', '│ a = {' })
+  end)
+  tui(function(t)
+    t.lua(example('### Indent scope'))
+    t.buf(code, 'lua')
+    t.lua('vim.api.nvim_win_set_cursor(0, { 3, 4 })')
+    vim.wait(100)
+    t.cells({ 'local x = {', '▎ a = {', '▎ ┃ 1,', '▎ },', '}' })
+  end)
+  tui(function(t)
+    t.lua('vim.api.nvim_set_hl(0, "IblIndent", { fg = "#000005" })')
+    t.lua(example('**From indent-blankline.nvim:**'))
+    t.buf(code, 'text')
+    t.cells({ 'local x = {', '│ a = {', '│ │ 1,', '│ },', '}' })
+    eq(t.hl(2, 1).foreground, 5)
+    t.lua('vim.bo.filetype = "dashboard"')
+    t.cells(code)
+    t.lua('vim.bo.filetype = "text" require("decor").setup({ ibl = { enable = false } })')
+    t.cells(code)
+    eq(t.lua('return package.loaded.ibl == nil'), true)
+  end)
+end)

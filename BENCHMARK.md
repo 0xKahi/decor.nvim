@@ -512,3 +512,77 @@ colors | bof | pre | 20.3 | 9 | 0 | 52.3 | 52.3 | 272 | 0/0 | 14263 | - | 0/0
 colors | bof | neoscroll | 1.6 | 9 | 0 | 12.3 | 12.3 | 95.9 | 0/0 | 14183 | - | 1/0
 colors | bof | candidate | 9.6 | 9 | 0 | 36.4 | 36.4 | 257.3 | 0/0 | 14263 | - | 0/0
 colors | bof | preset | 9.3 | 9 | 0 | 36.9 | 36.9 | 259.4 | 0/0 | 14183 | - | 0/0
+
+## Indent guides
+
+### Same cells as indent-blankline.nvim
+
+```sh
+PARSERS=/path/with/parser/dir nvim --headless -u NONE -i NONE -l tests/compare_ibl.lua
+```
+
+Compares text and color of the first 40 columns with indent-blankline.nvim
+241f445 (default options, underlines off, `skip_preproc_lines` registered) in an
+attached TUI, once per cursor line. `PARSERS` supplies the Python parser. All
+rows matched: 42,640 for two Lua files, 529 each for Python with spaces and
+tabs, 441 each for C with spaces and tabs. A last fixture holds cases that
+differ on purpose.
+
+Intentional differences:
+
+- A blank line before an unindented closing delimiter shows the first level.
+  ibl shows a gap there, though not for nested blocks.
+- Indented preprocessor directives have no guides. ibl's hook only skips those
+  in the first column.
+- Smart cap is computed from the nearest unindented line, up to 512 lines back,
+  so it does not change with scroll position. ibl starts 30 lines above the view.
+- A line after a gap keeps the levels shown in the gap. ibl can drop some when
+  the line is capped.
+- Levels after an indent that is not a multiple of `shiftwidth` continue from it.
+- With `shiftwidth=0`, levels follow `vartabstop` like `>>` does. ibl uses `tabstop`.
+- Nonempty fold text is never overlaid. ibl allows it when the text is indented
+  as far as the line.
+- An embedded language without a scope falls back to the language around it.
+- A scope ending at the start of a line does not include that line.
+
+The last seven are not exercised by the comparison; most are covered by the tests.
+
+### Cost
+
+```sh
+python3 tests/bench_indent.py --runs 3
+```
+
+Medians of three fresh TUIs (120x52, Neovim 0.13.0, 3,000 Lua lines with
+Treesitter), alternating order, default guide options, ibl underlines off. All
+variants scroll with Decor. `scroll` and `quiet` are ten Ctrl-D 300 ms apart;
+`quiet` also ignores WinScrolled and CursorMoved. `typing` is 75 keys and
+`cursor` 60 `j`/`k`, both every 30 ms. CPU is the server's, until 800 ms after
+the last key. Rows drawn counts every redraw, including Treesitter's own.
+Late frames ended with an indented row lacking its first guide; they come from
+one separate run because checking the screen costs time.
+
+Input | Guides | CPU ms (range) | Bytes | Rows drawn | Frames | Late frames | Missing guides
+---|---|---:|---:|---:|---:|---:|---:
+scroll | none | 433 (433-473) | 154516 | 250 | 250 | - | -
+scroll | decor | 515 (439-521) | 157411 | 580 | 251 | 0/253 | 0
+scroll | ibl | 584 (581-646) | 156937 | 1317 | 249 | 0/251 | 0
+quiet | none | 462 (461-493) | 154516 | 350 | 252 | - | -
+quiet | decor | 533 (493-594) | 157411 | 630 | 252 | 0/250 | 0
+quiet | ibl | 688 (672-699) | 156806 | 1277 | 259 | 0/258 | 0
+typing | none | 893 (874-895) | 17152 | 4141 | 162 | - | -
+typing | decor | 970 (966-987) | 23921 | 4222 | 170 | 0/171 | 0
+typing | ibl | 872 (836-934) | 47213 | 4612 | 157 | 32/156 | 32
+cursor | none | 34 (34-36) | 9023 | 0 | 0 | - | -
+cursor | decor | 120 (110-127) | 9023 | 312 | 12 | 0/12 | 0
+cursor | ibl | 158 (147-163) | 8982 | 576 | 12 | 0/12 | 0
+
+Decor used less CPU than ibl for scrolling and cursor movement and never showed
+a row without its guide. **Typing cost about 11% more CPU than ibl** (9% more
+than no guides): ibl waits up to 200 ms between refreshes, which is also why
+new lines appeared without guides in 32 of 156 frames. The check does not cover
+the scope highlight. Three runs on one machine are not CI thresholds.
+
+Before two fixes found by this benchmark, Decor drew 2,809 rows for `scroll`
+and sent 112,020 bytes for `typing`. It now holds the scope during an animated
+scroll and follows inserted lines instead of repainting the view.

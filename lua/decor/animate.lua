@@ -18,11 +18,18 @@ function M.cancel()
     job.timer:stop()
     job.timer:close()
   end
+  local ok, err = true, nil
   if job and job.release then
-    job.release()
+    ok, err = pcall(job.release)
+  end
+  if job and job.stopped then
+    job.stopped()
   end
   if job and job.kind == 'scroll' and M.on_settle then
     M.on_settle()
+  end
+  if not ok then
+    error(err, 0)
   end
 end
 -- Invert the easing curve to wake only when another whole row is due.

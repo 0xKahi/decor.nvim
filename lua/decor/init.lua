@@ -67,6 +67,11 @@ function M.setup(opts)
     light.groups()
     light.event()
   end
+  if c.ibl.enable then
+    require('decor.indent').setup(c.ibl, group)
+  elseif package.loaded['decor.indent'] then
+    require('decor.indent').disable()
+  end
   if c.windows.enable then
     local keys = c.windows.keymaps
     for name, key in pairs({ maximize = 'z', maximize_vertically = '_', maximize_horizontally = '|', equalize = '=' }) do

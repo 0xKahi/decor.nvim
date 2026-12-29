@@ -32,7 +32,7 @@ else
   end
   setup(readme:match('```lua(.-)```'))
   local defaults = vim.deepcopy(plugin.config)
-  setup(readme:match('## Full lazy.nvim defaults.-```lua(.-)```'))
+  assert(loadstring(readme:match('<summary>All default options</summary>.-```lua(.-)```')))()
   assert(vim.deep_equal(plugin.config, defaults), 'README defaults differ from empty opts')
   assert(not package.loaded.windows and not package.loaded.neoscroll)
 end
