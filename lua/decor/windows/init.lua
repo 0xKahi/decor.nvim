@@ -3,11 +3,20 @@ local a = vim.api
 local plugin = require('decor')
 local layout = require('decor.windows.layout')
 local resize = require('decor.windows.resize')
-local function state(c, s)
+local runtime = { tabs = {}, pending = false }
+
+function M.reset()
+  runtime = { tabs = {}, pending = false }
+end
+
+function M.state()
+  return runtime
+end
+
+local function state(s)
   local tab = a.nvim_get_current_tabpage()
-  c.tabs = c.tabs or {}
-  local st = c.tabs[tab] or {}
-  c.tabs[tab] = st
+  local st = runtime.tabs[tab] or {}
+  runtime.tabs[tab] = st
   if st.signature ~= s.signature then
     st.zoom = nil
     st.w = nil
@@ -23,10 +32,10 @@ local function focus(c)
   end
   local s = layout.snapshot(opts)
   if s.tree[1] == 'leaf' then
-    state(c, s)
+    state(s)
     return
   end
-  local st = state(c, s)
+  local st = state(s)
   if st.w == w and st.buf == a.nvim_get_current_buf() then
     return
   end
@@ -51,24 +60,24 @@ local function focus(c)
 end
 function M.event(e, c)
   if e.event == 'TabClosed' then
-    for tab in pairs(c.tabs or {}) do
+    for tab in pairs(runtime.tabs) do
       if not a.nvim_tabpage_is_valid(tab) then
-        c.tabs[tab] = nil
+        runtime.tabs[tab] = nil
       end
     end
   end
   if e.event == 'VimResized' then
-    c.tabs = {}
+    runtime.tabs = {}
   end
-  if c.pending then
+  if runtime.pending then
     return
   end
-  c.pending = true
+  runtime.pending = true
   vim.schedule(function()
-    if plugin.config ~= c or not c.pending then
+    if plugin.config ~= c or not runtime.pending then
       return
     end
-    c.pending = false
+    runtime.pending = false
     focus(c)
   end)
 end
@@ -79,9 +88,9 @@ function M.action(key)
   if layout.ignored(w, opts) then
     return
   end
-  c.pending = false
+  runtime.pending = false
   local s = layout.snapshot(opts)
-  local st = state(c, s)
+  local st = state(s)
   if s.tree[1] == 'leaf' then
     return
   end

@@ -60,7 +60,7 @@ test('remapped actions and ownership', function()
   eq(f.maparg('<C-w>_', 'n'), '')
   vim.cmd('wincmd l')
   assert(vim.wait(50, function()
-    return not p.config.pending
+    return not require('decor.windows').state().pending
   end))
   eq(f.winwidth(0), 85)
 end)

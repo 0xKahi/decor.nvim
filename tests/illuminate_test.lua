@@ -295,6 +295,60 @@ test('server errors, cancellation and stale replies', function()
   s.stop()
 end)
 
+test('malformed server entries are ignored', function()
+  set({ 'foo foo' })
+  local s = server('utf-8')
+  local c = start()
+  c.advance(100)
+  local point = { line = 0, character = 0 }
+  s.pending[1].reply(nil, {
+    vim.NIL,
+    {},
+    { range = vim.NIL },
+    { range = { start = point } },
+    { range = { ['end'] = point } },
+    { range = { start = vim.NIL, ['end'] = point } },
+    { range = { start = { character = 0 }, ['end'] = point } },
+    { range = { start = point, ['end'] = { line = 0 } } },
+    { range = { start = point, ['end'] = { line = '0', character = 3 } } },
+    ref(4),
+  })
+  eq(#marks(), 1)
+  eq(marks()[1][3], 4)
+  s.stop()
+end)
+
+test('index picks the first containing reference in sorted order', function()
+  set({ 'abcdefghijklmnop' })
+  local refs = { { 0, 0, 0, 10, 1 }, { 0, 2, 0, 4, 1 }, { 0, 12, 0, 14, 1 } }
+  for col, expected in pairs({ [0] = 1, [3] = 1, [9] = 1, [12] = 3, [13] = 3 }) do
+    a.nvim_win_set_cursor(0, { 1, col })
+    eq(light.index(refs), expected)
+  end
+  for _, col in ipairs({ 10, 11, 14 }) do
+    a.nvim_win_set_cursor(0, { 1, col })
+    eq(light.index(refs), nil)
+  end
+  eq(light.index({}), nil)
+end)
+
+test('expiry queued before a restart does not look up early', function()
+  set({ 'foo foo' })
+  local c = start()
+  local schedule, queued = c.schedule, {}
+  c.schedule = function(fn)
+    table.insert(queued, fn)
+  end
+  c.tick()
+  light.settle()
+  queued[1]()
+  eq(#marks(), 0)
+  assert(c.tick)
+  c.schedule = schedule
+  c.advance(100)
+  eq(#marks(), 2)
+end)
+
 test('unsupported client falls back silently', function()
   set({ 'foo foo' })
   local s = server('utf-8', false)
@@ -387,6 +441,26 @@ test('jump uses only server references', function()
   keys('<a-p>')
   eq(a.nvim_win_get_cursor(0), { 1, 8 })
   s.stop()
+end)
+
+test('jump cache is cleared on disable and buffer wipe', function()
+  local jump = require('decor.illuminate.jump')
+  local function cache()
+    vim.cmd('enew!')
+    set({ 'foo foo' })
+    start()
+    keys('<a-n>')
+    eq(jump.cached(), a.nvim_get_current_buf())
+  end
+  cache()
+  start({ enable = false })
+  eq(jump.cached(), nil)
+  cache()
+  local buf = a.nvim_get_current_buf()
+  vim.cmd('enew!')
+  eq(jump.cached(), buf)
+  vim.cmd('bwipeout! ' .. buf)
+  eq(jump.cached(), nil)
 end)
 
 test('multibyte reference operators and visual direction', function()

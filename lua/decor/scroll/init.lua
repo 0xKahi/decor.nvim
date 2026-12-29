@@ -2,6 +2,18 @@ local M = {}
 local view = require('decor.scroll.view')
 local motion = require('decor.animate')
 local f = vim.fn
+local MOTIONS = {
+  ['<C-D>'] = { direction = 1, unit = 'half_page' },
+  ['<C-U>'] = { direction = -1, unit = 'half_page' },
+  ['<C-F>'] = { direction = 1, unit = 'page' },
+  ['<C-B>'] = { direction = -1, unit = 'page' },
+  ['<C-E>'] = { direction = 1, unit = 'scroll' },
+  ['<C-Y>'] = { direction = -1, unit = 'scroll' },
+  zt = {},
+  zz = {},
+  zb = {},
+}
+
 local function distance(x, y)
   return math.max(math.abs(y.topline - x.topline), math.abs(y.lnum - x.lnum))
 end
@@ -17,10 +29,11 @@ end
 
 local function extend(job, from, limit)
   local key = job.key
+  local kind = MOTIONS[key].unit
   local unit = vim.wo.scroll
-  if key:match('[FB]>') then
+  if kind == 'page' then
     unit = f.winheight(0)
-  elseif key:match('[EY]>') then
+  elseif kind == 'scroll' then
     unit = math.max(1, math.floor(f.winheight(0) / 10))
   end
   -- Only reuse a native no-op at a physical file edge. A rejected
@@ -30,8 +43,8 @@ local function extend(job, from, limit)
   end
   view.restore(job.to)
   local target = view.destination(key, 0)
-  if key:match('[DFUB]>') and target.lnum == (job.direction == 1 and f.line('$') or 1) then
-    job.exhausted = vim.deep_equal(target, job.to)
+  if kind ~= 'scroll' and target.lnum == (job.direction == 1 and f.line('$') or 1) then
+    job.exhausted = view.equal(target, job.to)
   end
   local lead = distance(from, target)
   if (not limit or repeatLead(from, target) <= limit * unit) and lead > distance(from, job.to) then
@@ -73,8 +86,9 @@ function M.move(key, count)
     return
   end
   local from = f.winsaveview()
-  local direction = key:match('[DFE]>') and 1 or key:match('[UBY]>') and -1 or key
-  if pending and pending.key == key and count == 0 and type(direction) == 'number' then
+  local spec = MOTIONS[key]
+  local direction = spec.direction or key
+  if pending and pending.key == key and count == 0 and spec.direction then
     local ok, err = pcall(extend, pending, from, options.repeat_limit)
     if not ok then
       motion.cancel()
@@ -89,12 +103,8 @@ function M.move(key, count)
   local to = view.destination(key, count)
   local steps = distance(from, to)
   local opts = animation.duration
-  local duration = opts.half_page
-  if key:match('[FB]>') then
-    duration = opts.page
-  elseif key:match('[EY]>') then
-    duration = opts.scroll
-  elseif key:sub(1, 1) == 'z' then
+  local duration = opts[spec.unit]
+  if not spec.unit then
     duration = math.floor(opts.half_page * steps / math.max(1, f.winheight(0) / 2))
   end
   if steps == 0 or duration <= 0 or not view.safe(from, to) then
@@ -105,18 +115,12 @@ function M.move(key, count)
   local a = vim.api
   local win, buf, tab = a.nvim_get_current_win(), a.nvim_get_current_buf(), a.nvim_get_current_tabpage()
   local tick = vim.b.changedtick
-  local width, height = f.winwidth(0), f.winheight(0)
+  local width, height = a.nvim_win_get_width(win), a.nvim_win_get_height(win)
   local job = {
     acquire = function(owner)
       require('decor.scroll.display').acquire(owner, options)
     end,
-    -- Cursor events may have been ignored on the way here.
-    stopped = function()
-      local indent = package.loaded['decor.indent']
-      if indent then
-        indent.request(win)
-      end
-    end,
+    win = win,
     key = key,
     from = from,
     offset = 0,
@@ -131,8 +135,8 @@ function M.move(key, count)
         and a.nvim_get_current_tabpage() == tab
         and vim.b.changedtick == tick
         and f.mode() == 'n'
-        and width == f.winwidth(0)
-        and height == f.winheight(0)
+        and width == a.nvim_win_get_width(win)
+        and height == a.nvim_win_get_height(win)
     end,
   }
   job.apply = function(t)

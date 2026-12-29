@@ -10,6 +10,9 @@ function M.setup(opts)
   if package.loaded['decor.animate'] then
     require('decor.animate').cancel()
   end
+  if package.loaded['decor.windows'] then
+    require('decor.windows').reset()
+  end
   if package.loaded['decor.illuminate'] then
     require('decor.illuminate').reset()
   end
@@ -63,7 +66,7 @@ function M.setup(opts)
       'WinScrolled',
     }, light.event)
     on('ColorScheme', light.groups)
-    require('decor.animate').on_settle = light.settle
+    require('decor.animate').on_scroll_end.illuminate = light.settle
     light.groups()
     light.event()
   end
@@ -84,6 +87,9 @@ function M.setup(opts)
     end)
   end
   if c.smooth_scroll.enable then
+    local display = require('decor.scroll.display')
+    display.highlight()
+    on('ColorScheme', display.highlight)
     on({ 'WinLeave', 'BufLeave', 'ModeChanged', 'TextChanged', 'VimResized', 'WinResized' }, function(e)
       local m = package.loaded['decor.animate']
       local job = m and m.current()

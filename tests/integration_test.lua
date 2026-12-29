@@ -99,7 +99,7 @@ test('transition ownership', function()
   local width = f.winwidth(0)
   vim.cmd('wincmd l')
   vim.wait(20, function()
-    return not p.config.pending
+    return not require('decor.windows').state().pending
   end)
   -- The replacement samples from the visible width on dispatch.
   local first = (1 - math.cos(math.pi / 18)) / 2

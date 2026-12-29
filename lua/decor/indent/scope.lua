@@ -1,6 +1,7 @@
 -- Find the lines of the treesitter scope around a position.
 local M = {}
 local ts = vim.treesitter
+local languages = require('decor.indent.languages')
 -- Buffers without a parser (by filetype) and parses that timed out (by tick).
 local missing, failed = {}, {}
 
@@ -17,8 +18,8 @@ local function parser(buf)
 end
 
 local function matches(set, lang, kind)
-  local all, own = set['*'] or {}, set[lang] or {}
-  return all[kind] or own[kind] or all['*'] or own['*']
+  local all, own = set['*'], set[lang]
+  return all and (all[kind] or all['*']) or own and (own[kind] or own['*'])
 end
 
 -- Prefer an embedded language, then the language around it.
@@ -35,7 +36,7 @@ local function pick(tree, range, opts)
   if opts.exclude.language[lang] then
     return
   end
-  local known = require('decor.indent.languages')[lang] or {}
+  local known = languages[lang] or {}
   local node = tree:named_node_for_range(range)
   while node do
     local kind = node:type()

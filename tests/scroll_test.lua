@@ -455,13 +455,15 @@ test('held keys and cancellation', function()
   eq(globals(), original)
 end)
 test('instant scroll skips interpolation checks', function()
+  local ok, err = pcall(require('decor').setup, { smooth_scroll = { animation = { duration = { half_page = -1 } } } })
+  assert(not ok and err:find('smooth_scroll.animation.duration.half_page', 1, true))
   local safe = view.safe
   local probes = 0
   view.safe = function()
     probes = probes + 1
     return true
   end
-  for _, animation in ipairs({ { enable = false }, { duration = { half_page = 0 } }, { duration = { half_page = -1 } } }) do
+  for _, animation in ipairs({ { enable = false }, { duration = { half_page = 0 } } }) do
     require('decor').setup({ smooth_scroll = { animation = animation } })
     local before = f.line('.')
     scroll.move('<C-D>', 3)

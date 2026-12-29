@@ -20,6 +20,14 @@ local function tabWidth(col, opts)
   return last - (col - stop) % last
 end
 
+-- Whether a level starts at a column, counting from the last guide at `shift`.
+local function starts(at, shift, width, stops, opts)
+  if stops then
+    return at == 0 or tabWidth(at - 1, opts) == 1
+  end
+  return (at - shift) % width == 0
+end
+
 -- `state` describes the lines above: the indentation of enclosing lines and
 -- whether the previous one was capped. Without it, every level is drawn.
 function M.parse(space, opts, state, blank)
@@ -27,14 +35,9 @@ function M.parse(space, opts, state, blank)
   local stack = state and state.stack or {}
   local width = opts.shiftwidth > 0 and opts.shiftwidth or opts.tabstop
   local stops = opts.shiftwidth == 0 and #opts.vartabstop > 0
-  local function level(at)
-    if stops then
-      return at == 0 or tabWidth(at - 1, opts) == 1
-    end
-    return (at - shift) % width == 0
-  end
   local limit = state and not state.fresh and opts.smart_cap and (stack[state.cap and 1 or #stack] or 0) or math.huge
   local cap = false
+  local si = 1 -- `stack` and `col` both only increase
   for i = 1, #space do
     if space:byte(i) == 9 then
       local n = opts.caret and 2 or tabWidth(col, opts) -- ^I takes two cells
@@ -42,9 +45,12 @@ function M.parse(space, opts, state, blank)
       col = col + n
     else
       local kind = 's'
-      if vim.list_contains(stack, col) then
+      while stack[si] and stack[si] < col do
+        si = si + 1
+      end
+      if stack[si] == col then
         kind, shift = 'i', col -- levels continue from here
-      elseif level(col) then
+      elseif starts(col, shift, width, stops, opts) then
         if col < limit then
           kind = 'i'
         else
@@ -70,7 +76,14 @@ function M.parse(space, opts, state, blank)
 end
 
 function M.levels(cells)
-  return select(2, cells:gsub('[it1]', ''))
+  local n = 0
+  for i = 1, #cells do
+    local cell = cells:byte(i)
+    if cell == 105 or cell == 116 or cell == 49 then -- i t 1
+      n = n + 1
+    end
+  end
+  return n
 end
 
 -- Read lines in chunks so a scan touches little more than it needs.

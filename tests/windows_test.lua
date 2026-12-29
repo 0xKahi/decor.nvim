@@ -2,7 +2,7 @@ local p = require('decor')
 local a = vim.api
 local function flush()
   vim.wait(10, function()
-    return not p.config.windows.enable or not p.config.pending
+    return not p.config.windows.enable or not require('decor.windows').state().pending
   end)
 end
 test('focus sizing', function()
@@ -89,11 +89,13 @@ test('zoom and equalization', function()
   action('z')
   vim.cmd('vsplit')
   flush()
-  eq(p.config.tabs[a.nvim_get_current_tabpage()].zoom, nil)
+  eq(p.config.tabs, nil)
+  eq(p.config.pending, nil)
+  eq(require('decor.windows').state().tabs[a.nvim_get_current_tabpage()].zoom, nil)
   action('z')
   vim.cmd('set columns=150 | doautocmd VimResized')
   flush()
-  eq(p.config.tabs[a.nvim_get_current_tabpage()].zoom, nil)
+  eq(require('decor.windows').state().tabs[a.nvim_get_current_tabpage()].zoom, nil)
   vim.cmd('only! | vsplit | vertical resize 40')
   p.config.windows.autowidth.enable = true
   vim.cmd('wincmd l')

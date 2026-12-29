@@ -3,8 +3,16 @@ local source = require('decor.illuminate.source')
 local M = { clock = { timer = vim.uv.new_timer, schedule = vim.schedule } }
 local ns = a.nvim_create_namespace('DecorIlluminate')
 local groups = { 'Text', 'Read', 'Write' }
+local highlights = {}
+for i, kind in ipairs(groups) do
+  highlights[i] = 'DecorIlluminate' .. kind
+end
+-- Per refs table: the furthest-ending ref among the first i, so overlaps stay searchable.
+local reaches = setmetatable({}, { __mode = 'k' })
 local state = { generation = 0, refs = {} }
 local timer
+-- Generation and buffer of the armed timer; `fired` is consumed by one scheduled expiry.
+local armed, armed_buf, fired
 
 function M.groups()
   for _, kind in ipairs(groups) do
@@ -45,7 +53,11 @@ end
 function M.reset()
   invalidate()
   clear()
-  require('decor.animate').on_settle = nil
+  require('decor.animate').on_scroll_end.illuminate = nil
+  local jump = package.loaded['decor.illuminate.jump']
+  if jump then
+    jump.reset()
+  end
   state.off = false
   if timer then
     timer:close()
@@ -61,16 +73,43 @@ function M.toggle()
   end
 end
 
+local function before(row, col, end_row, end_col)
+  return row < end_row or (row == end_row and col < end_col)
+end
+
+local function reach(refs)
+  local far = reaches[refs]
+  if not far then
+    far = {}
+    local best
+    for i, r in ipairs(refs) do
+      if not best or before(best[3], best[4], r[3], r[4]) then
+        best = r
+      end
+      far[i] = best
+    end
+    reaches[refs] = far
+  end
+  return far
+end
+
+-- First ref in start order containing the cursor.
 function M.index(refs)
   local pos = a.nvim_win_get_cursor(0)
   local row, col = pos[1] - 1, pos[2]
-  for i, r in ipairs(refs) do
-    if row < r[1] or (row == r[1] and col < r[2]) then
-      break
+  local far = reach(refs)
+  local low, high = 1, #refs + 1
+  while low < high do
+    local mid = math.floor((low + high) / 2)
+    if before(row, col, far[mid][3], far[mid][4]) then
+      high = mid
+    else
+      low = mid + 1
     end
-    if row < r[3] or (row == r[3] and col < r[4]) then
-      return i
-    end
+  end
+  local r = refs[low]
+  if r and not before(row, col, r[1], r[2]) then
+    return low
   end
 end
 
@@ -83,12 +122,13 @@ end
 
 local function draw()
   a.nvim_buf_clear_namespace(state.buf, ns, 0, -1)
+  local under_cursor = options().under_cursor
   for i, r in ipairs(state.refs) do
-    if options().under_cursor or i ~= state.current then
+    if under_cursor or i ~= state.current then
       a.nvim_buf_set_extmark(state.buf, ns, r[1], r[2], {
         end_row = r[3],
         end_col = r[4],
-        hl_group = 'DecorIlluminate' .. groups[r[5]],
+        hl_group = highlights[r[5]],
         priority = 199,
       })
     end
@@ -133,25 +173,31 @@ local function lookup(generation)
   show(pattern and source.scan(buf, pattern, visible) or {}, visible)
 end
 
+local function expire()
+  local generation = fired
+  fired = nil
+  if generation == state.generation and armed_buf == a.nvim_get_current_buf() and M.enabled() then
+    timer:stop()
+    if not scrolling() then
+      lookup(generation)
+    end
+  end
+end
+
+local function tick()
+  fired = armed
+  M.clock.schedule(expire)
+end
+
 -- Animation release precedes the final frame: sample the cursor only at expiry.
 function M.settle()
   if not M.enabled() then
     return
   end
-  local buf = a.nvim_get_current_buf()
   invalidate()
-  local generation = state.generation
+  armed, armed_buf = state.generation, a.nvim_get_current_buf()
   timer = timer or M.clock.timer()
-  timer:start(math.ceil(options().delay), 0, function()
-    M.clock.schedule(function()
-      if generation == state.generation and buf == a.nvim_get_current_buf() and M.enabled() then
-        timer:stop()
-        if not scrolling() then
-          lookup(generation)
-        end
-      end
-    end)
-  end)
+  timer:start(math.ceil(options().delay), 0, tick)
 end
 
 function M.event(e)

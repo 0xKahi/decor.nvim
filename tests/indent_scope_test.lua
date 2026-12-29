@@ -456,3 +456,40 @@ screen('partial repaints match a full redraw', function(t)
     assert(ok, 'step ' .. i .. ': ' .. tostring(err))
   end
 end)
+
+screen('deleting across the start of the scope drops it', function(t)
+  t.lua([[setup()
+    -- Hold back the end of parsing, so only the old scope is known.
+    _G.hold = false
+    local tree = require('vim.treesitter.languagetree')
+    local parse = tree.parse
+    tree.parse = function(self, range, done)
+      if done and hold then return parse(self, range, function() end) end
+      return parse(self, range, done)
+    end]])
+  t.buf(nested, 'lua')
+  t.at(3, 4)
+  t.expect({ { 3, 4, 5 }, 2 })
+  t.lua('hold = true vim.api.nvim_buf_set_lines(0, 0, 3, false, {})')
+  t.expect({ {} })
+end)
+
+screen('a disabled ColorScheme callback defines nothing', function(t)
+  t.lua('setup()')
+  t.lua([[vim.cmd.colorscheme('default')
+    setup({ enable = false })
+    vim.cmd('highlight clear DecorIndent')]])
+  t.settle()
+  eq(t.lua('return vim.api.nvim_get_hl(0, { name = "DecorIndent" })'), {})
+end)
+
+screen('options set without OptionSet', function(t)
+  t.lua('setup({ smart_cap = false, scope = { enable = false } })')
+  t.buf({ 'a', '    b' }, 'text', 'set sw=4')
+  t.cells({ 'a', '▎   b' })
+  t.lua([[vim.api.nvim_create_autocmd('User', { callback = function() vim.bo.shiftwidth = 2 end })
+    vim.cmd('doautocmd User CustomIndent')]])
+  t.settle()
+  t.lua('vim.cmd("redraw!")')
+  t.cells({ 'a', '▎ ▎ b' })
+end)

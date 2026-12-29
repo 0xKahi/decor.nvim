@@ -1,6 +1,14 @@
 local a = vim.api
 local motion = require('decor.animate')
 local layout = require('decor.windows.layout')
+-- Interpolated size, or -1 to leave an unchanged dimension alone.
+local function value(from, to, current, t)
+  local v = math.floor(from + (to - from) * t + 0.5)
+  if current == v then
+    return -1
+  end
+  return v
+end
 local function apply(s, target, t)
   local function visit(node)
     if node[1] ~= 'leaf' then
@@ -10,17 +18,10 @@ local function apply(s, target, t)
       return
     end
     local w = node[2]
-    local function value(axis, get)
-      local from = s.sizes[w][axis]
-      local to = target[w][axis]
-      local v = math.floor(from + (to - from) * t + 0.5)
-      if get(w) == v then
-        return -1
-      end
-      return v
-    end
-    local width = value('w', a.nvim_win_get_width)
-    local height = value('h', vim.fn.winheight)
+    local from, to = s.sizes[w], target[w]
+    local width = value(from.w, to.w, a.nvim_win_get_width(w), t)
+    -- Snapshot heights exclude the winbar row; the API height includes it.
+    local height = value(from.h, to.h, a.nvim_win_get_height(w) - s.bar[w], t)
     if width ~= -1 or height ~= -1 then
       a.nvim_win_resize(w, width, height, {})
     end

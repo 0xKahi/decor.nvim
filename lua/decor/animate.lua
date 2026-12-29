@@ -1,4 +1,5 @@
 local M = {
+  on_scroll_end = {},
   clock = {
     now = function()
       return vim.uv.hrtime() / 1e6
@@ -22,11 +23,10 @@ function M.cancel()
   if job and job.release then
     ok, err = pcall(job.release)
   end
-  if job and job.stopped then
-    job.stopped()
-  end
-  if job and job.kind == 'scroll' and M.on_settle then
-    M.on_settle()
+  if job and job.kind == 'scroll' then
+    for _, notify in pairs(M.on_scroll_end) do
+      notify(job.win)
+    end
   end
   if not ok then
     error(err, 0)
@@ -89,6 +89,7 @@ local function frame(job, t)
       step = math.floor(progress * job.steps + 0.5)
     end
     if t == 1 or step == job.steps then
+      -- Restore cursor and event handling before the final visible move.
       M.cancel()
       job.apply(1)
     elseif step ~= job.last then
@@ -127,15 +128,16 @@ function M.start(job)
   local clock = M.clock
   local start = clock.now()
   job.clock, job.start, job.due = clock, start, 0
+  local function run()
+    job.queued = false
+    frame(job, math.min(1, (clock.now() - start) / job.duration))
+  end
   job.tick = function()
     if job.queued or active ~= job then
       return
     end
     job.queued = true
-    clock.schedule(function()
-      job.queued = false
-      frame(job, math.min(1, (clock.now() - start) / job.duration))
-    end)
+    clock.schedule(run)
   end
   if job.kind == 'scroll' then
     job.initialDuration, job.span = job.duration, job.steps - 1

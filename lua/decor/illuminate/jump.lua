@@ -4,6 +4,19 @@ local light = require('decor.illuminate')
 local M = {}
 local cache = {}
 
+local function group()
+  return a.nvim_create_augroup('DecorIlluminateJump', { clear = true })
+end
+
+function M.reset()
+  cache = {}
+  group()
+end
+
+function M.cached()
+  return cache.buf
+end
+
 local function references(local_only)
   if not light.enabled() then
     return {}
@@ -27,6 +40,7 @@ local function references(local_only)
       pattern = pattern,
       refs = source.scan(buf, pattern, { { 1, a.nvim_buf_line_count(buf) } }),
     }
+    a.nvim_create_autocmd('BufWipeout', { group = group(), buffer = buf, callback = M.reset })
   end
   return cache.refs
 end
