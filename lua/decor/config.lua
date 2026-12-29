@@ -41,6 +41,52 @@ local function strings(path, value, check, message)
   end
 end
 
+local function tbl(path, value)
+  assert(type(value) == 'table', path .. ' must be a table')
+  return value
+end
+
+local function boolean(path, value)
+  assert(type(value) == 'boolean', path .. ' must be boolean')
+end
+
+local function amount(path, value)
+  -- NaN fails both comparisons.
+  assert(type(value) == 'number' and value >= 0 and value < math.huge, path .. ' must be non-negative and finite')
+end
+
+-- Checks the shape of windows, smooth_scroll and illuminate options.
+local function features(c)
+  for _, name in ipairs({ 'windows', 'smooth_scroll', 'illuminate' }) do
+    boolean(name .. '.enable', tbl(name, c[name]).enable)
+  end
+  for _, name in ipairs({ 'windows', 'smooth_scroll' }) do
+    boolean(name .. '.animation.enable', tbl(name .. '.animation', c[name].animation).enable)
+  end
+  amount('windows.animation.duration', c.windows.animation.duration)
+  local duration = tbl('smooth_scroll.animation.duration', c.smooth_scroll.animation.duration)
+  for _, key in ipairs({ 'half_page', 'page', 'scroll' }) do
+    amount('smooth_scroll.animation.duration.' .. key, duration[key])
+  end
+  local autowidth = tbl('windows.autowidth', c.windows.autowidth)
+  boolean('windows.autowidth.enable', autowidth.enable)
+  amount('windows.autowidth.padding', autowidth.padding)
+  for k, v in pairs(tbl('windows.autowidth.filetype', autowidth.filetype)) do
+    assert(type(k) == 'string', 'windows.autowidth.filetype keys must be strings')
+    amount('windows.autowidth.filetype.' .. k, v)
+  end
+  for _, name in ipairs({ 'windows', 'illuminate' }) do
+    local ignore = tbl(name .. '.ignore', c[name].ignore)
+    for _, key in ipairs({ 'filetype', 'buftype' }) do
+      local path = name .. '.ignore.' .. key
+      assert(type(ignore[key]) == 'table' and vim.islist(ignore[key]), path .. ' must be a list of strings')
+      for _, item in ipairs(ignore[key]) do
+        assert(type(item) == 'string', path .. ' must be a list of strings')
+      end
+    end
+  end
+end
+
 local function indent(user)
   assert(user == nil or type(user) == 'table', 'ibl must be a table')
   local c = vim.tbl_deep_extend('force', {
@@ -77,10 +123,18 @@ local function indent(user)
   }) do
     assert(type(value) == 'boolean', 'ibl.' .. path .. ' must be boolean')
   end
-  for path, value in pairs({ char = c.char, tab_char = c.tab_char, ['scope.char'] = c.scope.char }) do
+  local function glyph(path, value)
     strings('ibl.' .. path, value, function(char)
       return vim.fn.strdisplaywidth(char) <= 1
     end, 'must be at most one cell wide')
+  end
+  glyph('char', c.char)
+  -- Only nil means unset; false and other values are rejected.
+  if c.tab_char ~= nil then
+    glyph('tab_char', c.tab_char)
+  end
+  if c.scope.char ~= nil then
+    glyph('scope.char', c.scope.char)
   end
   for path, value in pairs({
     highlight = c.highlight,
@@ -162,6 +216,7 @@ return function(opts)
       },
     },
   }, opts or {})
+  features(c)
   for _, feature in ipairs({ c.windows, c.smooth_scroll }) do
     local easing = feature.animation.easing
     assert(easing == 'linear' or easing == 'in_out_sine', 'animation.easing must be linear or in_out_sine')
@@ -186,7 +241,8 @@ return function(opts)
   )
   assert(type(c.illuminate.under_cursor) == 'boolean', 'illuminate.under_cursor must be boolean')
   for _, ignore in ipairs({ c.windows.ignore, c.illuminate.ignore }) do
-    for k, list in pairs(ignore) do
+    for _, k in ipairs({ 'filetype', 'buftype' }) do
+      local list = ignore[k]
       ignore[k] = {}
       for _, v in ipairs(list) do
         ignore[k][v] = true

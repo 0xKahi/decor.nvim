@@ -13,15 +13,11 @@ local function redraw(opts)
   a.nvim__redraw(opts) -- experimental API: keep every use here
 end
 
-local function option(name, win, buf)
-  return a.nvim_get_option_value(name, win and { win = win } or { buf = buf })
-end
-
-local function ignored(buf)
-  if config.ignore.buftype[option('buftype', nil, buf)] then
+local function ignored(raw)
+  if config.ignore.buftype[raw.buftype] then
     return true
   end
-  for _, part in ipairs(vim.split(option('filetype', nil, buf), '.', { plain = true })) do
+  for _, part in ipairs(vim.split(raw.filetype, '.', { plain = true })) do
     if config.ignore.filetype[part] then
       return true
     end
@@ -64,13 +60,13 @@ local function style(listchars)
 end
 
 -- Everything the layout of a line depends on, besides the text.
-local function layoutOptions(win, buf, chars)
-  local ft = option('filetype', nil, buf)
+local function layoutOptions(raw, chars)
+  local ft = raw.filetype
   local key = table.concat({
-    option('shiftwidth', nil, buf),
-    option('tabstop', nil, buf),
-    option('vartabstop', nil, buf),
-    tostring(option('expandtab', nil, buf)),
+    raw.shiftwidth,
+    raw.tabstop,
+    raw.vartabstop,
+    tostring(raw.expandtab),
     tostring(chars.caret),
     ft,
   }, '|')
@@ -78,10 +74,10 @@ local function layoutOptions(win, buf, chars)
     local types = vim.split(ft, '.', { plain = true })
     settings[key] = {
       key = key,
-      shiftwidth = option('shiftwidth', nil, buf),
-      tabstop = option('tabstop', nil, buf),
-      vartabstop = vim.tbl_map(tonumber, vim.split(option('vartabstop', nil, buf), ',', { trimempty = true })),
-      tabs = not option('expandtab', nil, buf),
+      shiftwidth = raw.shiftwidth,
+      tabstop = raw.tabstop,
+      vartabstop = vim.tbl_map(tonumber, vim.split(raw.vartabstop, ',', { trimempty = true })),
+      tabs = not raw.expandtab,
       caret = chars.caret,
       preproc = vim.list_contains(types, 'c') or vim.list_contains(types, 'cpp'),
       smart_cap = config.smart_cap,
@@ -102,12 +98,16 @@ local function render(chars, cells, kind, leftcol, mark)
   if chars.leadtab and kind ~= 'w' then
     tab, fill, last = chars.leadtab[1], chars.leadtab[2] or fill, chars.leadtab[3]
   end
+  -- i s
+  local function blankCell(cell)
+    return cell == 105 or cell == 115
+  end
   local function space(i)
     if blank then
       return ' '
     end
     -- multispace needs at least two spaces in a row
-    local wide = run > 1 or cells:find('^[is]', i + 1)
+    local wide = run > 1 or blankCell(cells:byte(i + 1))
     local char = wide and chars.multispace
     if kind == 'w' then
       char = chars.trail or char
@@ -117,18 +117,18 @@ local function render(chars, cells, kind, leftcol, mark)
     return pick(char or chars.space, run)
   end
   for i = 1, #cells do
-    local cell = cells:sub(i, i)
-    local guide = cell:find('[it1]') ~= nil
+    local cell = cells:byte(i)
+    local guide = cell == 105 or cell == 116 or cell == 49 -- i t 1
     local scoped = mark and mark.col == i - 1
     local char
-    run = cell:find('[is]') and run + 1 or 0
+    run = blankCell(cell) and run + 1 or 0
     level = guide and level + 1 or level
     if guide or scoped then
       local n = guide and level or level + 1
-      if cell == 'i' or cell == 's' then
+      if blankCell(cell) then
         char = pick(config.char, n)
       else
-        char = pick(config.tab_char or (cell == '1' and last) or tab or config.char, n)
+        char = pick(config.tab_char or (cell == 49 and last) or tab or config.char, n)
       end
       if scoped then
         local own = config.scope.char and pick(config.scope.char, mark.index)
@@ -139,12 +139,12 @@ local function render(chars, cells, kind, leftcol, mark)
       end
     end
     if not char then
-      if cell == 'i' or cell == 's' then
+      if blankCell(cell) then
         char = space(i)
       elseif blank then
         char = ' '
       else
-        char = (cell == 'e' or cell == '1') and last or cell == 't' and tab or fill
+        char = (cell == 101 or cell == 49) and last or cell == 116 and tab or fill -- e 1 t
       end
     end
     if i > leftcol then
@@ -200,7 +200,7 @@ local function draw(st, rows, row)
     return
   end
   local kind = rows.kinds[row]
-  local key = table.concat({ kind, cells, st.leftcol, mark and mark.id or '' }, '|')
+  local key = kind .. '|' .. cells .. '|' .. st.leftcol .. '|' .. (mark and mark.id or '')
   local cache = st.chars.texts
   if not cache then
     cache = { n = 0 }
@@ -226,21 +226,61 @@ local function draw(st, rows, row)
   })
 end
 
--- Widest indentation that 'breakindent' repeats unchanged on wrapped rows.
-local function wrapLimit(win)
-  if not config.repeat_linebreak or not option('wrap', win) or not option('breakindent', win) then
+-- Narrowest text 'breakindent' leaves, if wrapped rows can repeat guides.
+local function minText(raw)
+  if not config.repeat_linebreak or not raw.wrap or not raw.breakindent then
     return
   end
   local min = 20
-  for _, item in ipairs(vim.split(option('breakindentopt', win), ',', { plain = true })) do
+  for _, item in ipairs(vim.split(raw.breakindentopt, ',', { plain = true })) do
     local key, value = item:match('^(%a+):?(.*)$')
     if key == 'sbr' or key == 'column' or (key == 'shift' and tonumber(value) < 0) then
       return
     end
     min = key == 'min' and tonumber(value) or min
   end
-  local info = vim.fn.getwininfo(win)[1]
-  return info.width - info.textoff - min
+  return min
+end
+
+local bufferOptions = { 'filetype', 'buftype', 'shiftwidth', 'tabstop', 'vartabstop', 'expandtab' }
+local windowOptions = { 'list', 'listchars', 'wrap', 'breakindent', 'breakindentopt', 'foldenable', 'foldtext' }
+
+-- Non-nested autocmds can change options without firing OptionSet.
+local function changed(raw, names, scope)
+  local dirty = false
+  for _, name in ipairs(names) do
+    local value = a.nvim_get_option_value(name, scope)
+    if raw[name] ~= value then
+      raw[name], dirty = value, true
+    end
+  end
+  return dirty
+end
+
+local function refresh(st)
+  local raw = st.raw
+  local bufChanged = changed(raw, bufferOptions, st.buffer)
+  local winChanged = changed(raw, windowOptions, st.window)
+  if st.cached and not bufChanged and not winChanged then
+    return
+  end
+  st.cached = true
+  st.active = not ignored(raw)
+  if not st.active then
+    return
+  end
+  st.chars = style(raw.list and raw.listchars or '')
+  st.nextOpts = layoutOptions(raw, st.chars)
+  st.wrapping = raw.wrap
+  st.min = minText(raw)
+  st.folds = raw.foldenable
+  st.foldtext = raw.foldtext ~= ''
+end
+
+local function invalidate()
+  for _, st in pairs(states) do
+    st.cached = false
+  end
 end
 
 -- Repaint visible rows that no longer match what was last drawn on them.
@@ -256,8 +296,14 @@ local function reconcile(win, st)
     st.stale = false
     first, last = st.top, st.bot
   else
+    -- Lay out the view once, unless closed folds hide most of it.
+    local view
+    if next(st.drawn) and st.bot - st.top <= 2 * a.nvim_win_get_height(win) then
+      view = layout.rows(st.buf, st.opts, st.top, st.bot)
+    end
     for row, cells in pairs(st.drawn) do
-      local now, mark = content(st, layout.rows(st.buf, st.opts, row, row), row)
+      local rows = view and view.cells[row] and view or layout.rows(st.buf, st.opts, row, row)
+      local now, mark = content(st, rows, row)
       if now ~= cells or (mark and mark.id or false) ~= st.marks[row] then
         first, last = math.min(first or row, row), math.max(last or row, row)
       end
@@ -283,11 +329,20 @@ local function shift(st, first, last, by)
     st[name] = moved
   end
   local scope = st.scope
-  if scope and by ~= 0 and last <= scope.last then
+  if not scope or by == 0 then
+    return
+  end
+  if by < 0 and first <= scope.first and scope.first < last then
+    st.scope = nil -- its first line may be gone
+  elseif last <= scope.last then
     st.scope = vim.tbl_extend('force', scope, {
       first = last <= scope.first and scope.first + by or scope.first,
       last = scope.last + by,
     })
+  elseif by < 0 then
+    -- The deletion runs past the end of the scope.
+    local stop = math.min(scope.last, last + by - 1)
+    st.scope = stop > scope.first and vim.tbl_extend('force', scope, { last = stop }) or nil
   end
 end
 
@@ -410,14 +465,14 @@ local function onWin(_, win, buf, top, bot)
         states[other] = nil
       end
     end
-    st = { buf = buf, drawn = {}, marks = {} }
+    st = { buf = buf, drawn = {}, marks = {}, raw = {}, buffer = { buf = buf }, window = { win = win } }
     states[win] = st
   end
-  local active = not ignored(buf)
-  local changed = st.active ~= nil and st.active ~= active
-  st.active = active
+  local was = st.active
+  refresh(st)
+  local changed = was ~= nil and was ~= st.active
   st.top, st.bot = top, bot
-  if not active then
+  if not st.active then
     st.drawn, st.marks = {}, {}
     st.scope, st.looked, st.parsing = nil, nil, nil
     if changed then
@@ -427,8 +482,7 @@ local function onWin(_, win, buf, top, bot)
     end
     return false
   end
-  st.chars = style(option('list', win) and option('listchars', win) or '')
-  local opts = layoutOptions(win, buf, st.chars)
+  local opts = st.nextOpts
   local tick = a.nvim_buf_get_changedtick(buf)
   if not attached[buf] then
     follow(buf)
@@ -449,15 +503,19 @@ local function onWin(_, win, buf, top, bot)
     end
   end
   local view = a.nvim_win_call(win, vim.fn.winsaveview)
-  st.leftcol = option('wrap', win) and 0 or view.leftcol
+  st.leftcol = st.wrapping and 0 or view.leftcol
   st.partial = view.skipcol > 0 and top or nil -- the first row starts mid-line
-  st.wrap = wrapLimit(win)
-  st.folds = option('foldenable', win)
-  st.foldtext = option('foldtext', win) ~= ''
+  st.wrap = nil
+  if st.min then
+    -- The text width changes without any event, as the sign column grows.
+    local info = vim.fn.getwininfo(win)[1]
+    st.wrap = info.width - info.textoff - st.min
+  end
   st.row = -1
   -- Lay out the view at once, unless closed folds hide most of it.
+  st.rows = nil
   if bot - top <= 2 * a.nvim_win_get_height(win) then
-    layout.rows(buf, opts, top, bot)
+    st.rows = layout.rows(buf, opts, top, bot)
   end
   if config.scope.enable then
     local pos, looked = a.nvim_win_get_cursor(win), st.looked
@@ -491,7 +549,11 @@ local function onRange(_, win, buf, first, _, last, stop)
     if fold and st.foldtext then
       st.drawn[row], st.marks[row] = nil, nil
     else
-      draw(st, layout.rows(buf, st.opts, row, row), row)
+      local rows = st.rows
+      if not (rows and rows.cells[row]) then
+        rows = layout.rows(buf, st.opts, row, row)
+      end
+      draw(st, rows, row)
     end
     if fold then
       for hidden in pairs(st.drawn) do
@@ -530,6 +592,8 @@ end
 function M.setup(options, group)
   M.disable()
   config = options
+  -- Cursor events may have been ignored during scrolling.
+  require('decor.animate').on_scroll_end.indent = M.request
   highlights()
   groups = {
     base = a.nvim_get_hl_id_by_name('DecorIndentBase'),
@@ -542,9 +606,15 @@ function M.setup(options, group)
   end
   on('ColorScheme', function()
     highlights()
-    vim.schedule(highlights) -- other handlers may define Ibl* groups next
+    -- Other handlers may define Ibl* groups next.
+    vim.schedule(function()
+      if config then
+        highlights()
+      end
+    end)
   end)
   on('OptionSet', function()
+    invalidate()
     redraw({ valid = false })
   end, {
     'shiftwidth',
@@ -557,11 +627,17 @@ function M.setup(options, group)
     'breakindentopt',
     'foldtext',
     'buftype',
+    'wrap',
+    'foldenable',
+    'diff', -- :diffthis changes 'wrap' without an event of its own
+    'paste', -- likewise 'expandtab'
   })
+  on('WinResized', invalidate)
   on('FileType', function(e)
     require('decor.indent.scope').clear(e.buf)
     for win, st in pairs(states) do
       if st.buf == e.buf then
+        st.cached = false
         st.looked, st.parsing = nil, nil
         M.request(win)
       end
@@ -602,6 +678,7 @@ function M.disable()
   if not config then
     return
   end
+  require('decor.animate').on_scroll_end.indent = nil
   config = nil
   settings, styles, attached = {}, {}, {}
   M.forget()

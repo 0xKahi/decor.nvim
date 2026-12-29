@@ -1,11 +1,11 @@
 local M = {}
 
 local TEXT = 1
+local keyword = vim.regex([[^\k\+]])
 
 function M.word()
   local line = vim.api.nvim_get_current_line()
   local col = vim.api.nvim_win_get_cursor(0)[2]
-  local keyword = vim.regex([[^\k\+]])
   local _, length = keyword:match_str(line:sub(col + 1))
   if not length then
     return
@@ -114,6 +114,15 @@ local function compare(a, b)
   return false
 end
 
+local function is_position(pos)
+  return type(pos) == 'table' and type(pos.line) == 'number' and type(pos.character) == 'number'
+end
+
+local function is_item(item)
+  local range = type(item) == 'table' and item.range
+  return type(range) == 'table' and is_position(range.start) and is_position(range['end'])
+end
+
 function M.merge(buf, results)
   local refs = {}
   local count = vim.api.nvim_buf_line_count(buf)
@@ -121,10 +130,11 @@ function M.merge(buf, results)
     local client = vim.lsp.get_client_by_id(id)
     if client and not reply.err and type(reply.result) == 'table' then
       for _, item in ipairs(reply.result) do
-        local range = item.range
-        local first, last = range.start, range['end']
+        local range = is_item(item) and item.range
+        local first, last = range and range.start, range and range['end']
         if
-          first.line >= 0
+          range
+          and first.line >= 0
           and last.line < count
           and first.character >= 0
           and last.character >= 0

@@ -172,6 +172,67 @@ test('invalid ibl options', function()
   eq(#vim.api.nvim_get_autocmds({ group = 'Decor' }), events)
   assert(vim.fn.maparg('<C-D>', 'n') ~= '')
 end)
+test('invalid feature options', function()
+  p.setup()
+  local old = p.config
+  local function registrations()
+    local maps = {}
+    for _, mode in ipairs({ 'n', 'x', 'o' }) do
+      for _, map in ipairs(vim.api.nvim_get_keymap(mode)) do
+        table.insert(maps, mode .. map.lhs .. tostring(map.callback or map.rhs))
+      end
+    end
+    table.sort(maps)
+    local ids = vim.tbl_map(function(a)
+      return a.id
+    end, vim.api.nvim_get_autocmds({ group = 'Decor' }))
+    table.sort(ids)
+    return { maps, ids }
+  end
+  local before = registrations()
+  local function reject(path, value)
+    local options = value
+    local keys = vim.split(path, '.', { plain = true })
+    for i = #keys, 1, -1 do
+      options = { [keys[i]] = options }
+    end
+    local ok, err = pcall(p.setup, options)
+    assert(not ok, path .. ' accepted ' .. vim.inspect(value))
+    assert(tostring(err):find(path, 1, true), err)
+    assert(p.config == old, path .. ' replaced the config')
+    eq(registrations(), before)
+  end
+  for _, feature in ipairs({ 'windows', 'smooth_scroll', 'illuminate' }) do
+    reject(feature, false)
+    for _, value in ipairs({ 1, 'yes' }) do
+      reject(feature .. '.enable', value)
+    end
+  end
+  reject('windows.animation.enable', 1)
+  reject('smooth_scroll.animation.enable', 'yes')
+  for _, value in ipairs({ -1, 0 / 0, math.huge, '100', false }) do
+    reject('windows.animation.duration', value)
+    for _, key in ipairs({ 'half_page', 'page', 'scroll' }) do
+      reject('smooth_scroll.animation.duration.' .. key, value)
+    end
+    reject('windows.autowidth.padding', value)
+    reject('windows.autowidth.filetype.help', value)
+  end
+  reject('windows.autowidth.enable', 1)
+  reject('windows.autowidth.filetype', 'help')
+  reject('windows.autowidth.filetype', { 3 })
+  for _, feature in ipairs({ 'windows', 'illuminate' }) do
+    reject(feature .. '.ignore', false)
+    for _, key in ipairs({ 'filetype', 'buftype' }) do
+      for _, value in ipairs({ 'help', false, { 1 }, { help = true }, { 'help', false } }) do
+        reject(feature .. '.ignore.' .. key, value)
+      end
+    end
+  end
+  reject('ibl.tab_char', false)
+  reject('ibl.scope.char', false)
+  p.setup({ windows = { animation = { duration = 0 }, autowidth = { padding = 0, filetype = { help = 0 } } } })
+end)
 test('indent loads on demand', function()
   package.loaded['decor.indent'] = nil
   local maps = #vim.api.nvim_get_keymap('') -- the fixture disables every feature

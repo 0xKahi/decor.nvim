@@ -1,4 +1,15 @@
 local M = {}
+local CTRL_E, CTRL_Y = vim.keycode('<C-E>'), vim.keycode('<C-Y>')
+
+function M.equal(current, target)
+  for key, value in pairs(target) do
+    if current[key] ~= value then
+      return false
+    end
+  end
+  return true
+end
+
 function M.keys(key, count)
   local height = vim.fn.winheight(0)
   local page = key == '<C-F>' or key == '<C-B>'
@@ -57,8 +68,8 @@ function M.restore(target)
   local f = vim.fn
   local delta = target.topline - f.line('w0')
   if delta ~= 0 then
-    local key = delta > 0 and '<C-E>' or '<C-Y>'
-    vim.cmd.normal({ args = { math.abs(delta) .. vim.keycode(key) }, bang = true })
+    local key = delta > 0 and CTRL_E or CTRL_Y
+    vim.cmd.normal({ args = { math.abs(delta) .. key }, bang = true })
   end
   -- Avoid taking two view snapshots when the cursor obviously needs moving.
   local current = f.line('.') == target.lnum and f.col('.') == target.col + 1 and f.winsaveview()
@@ -66,7 +77,7 @@ function M.restore(target)
     f.cursor({ target.lnum, target.col + 1, target.coladd, target.curswant + 1 })
     current = f.winsaveview()
   end
-  if not vim.deep_equal(current, target) then
+  if not M.equal(current, target) then
     f.winrestview(target)
   end
 end
@@ -79,10 +90,12 @@ function M.interpolate(x, y, t)
   if t == 1 then
     return y
   end
-  local v = vim.deepcopy(x)
-  for _, k in ipairs({ 'lnum', 'topline' }) do
-    v[k] = math.floor(x[k] + (y[k] - x[k]) * t + 0.5)
+  local v = {}
+  for key, value in pairs(x) do
+    v[key] = value
   end
+  v.lnum = math.floor(x.lnum + (y.lnum - x.lnum) * t + 0.5)
+  v.topline = math.floor(x.topline + (y.topline - x.topline) * t + 0.5)
   return v
 end
 return M

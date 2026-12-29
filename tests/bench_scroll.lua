@@ -92,7 +92,12 @@ local function main()
       )
       scroll = { hide_cursor = true, ignored_events = { 'WinScrolled', 'CursorMoved' } }
     end
-    require('decor').setup({ windows = { enable = false }, smooth_scroll = scroll })
+    require('decor').setup({
+      windows = { enable = false },
+      illuminate = { enable = false },
+      ibl = { enable = false },
+      smooth_scroll = scroll,
+    })
   end
 
   local buf = a.nvim_create_buf(true, false)

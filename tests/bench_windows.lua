@@ -99,6 +99,8 @@ local function run()
   else
     require('decor').setup({
       smooth_scroll = { enable = false },
+      illuminate = { enable = false },
+      ibl = { enable = false },
       windows = { autowidth = { enable = true, padding = 5 }, animation = anim, ignore = { filetype = { 'side' } } },
     })
     act = require('decor.windows').action

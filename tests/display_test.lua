@@ -169,23 +169,30 @@ test('instant paths never acquire', function()
   eq(n, 0)
 end)
 
+test('hidden cursor survives colorscheme changes', function()
+  p.setup({ smooth_scroll = both })
+  vim.cmd.colorscheme('default')
+  eq(vim.api.nvim_get_hl(0, { name = 'DecorHiddenCursor' }).blend, 100)
+end)
+
 test('a failing release still notifies decorations', function()
   p.setup({ smooth_scroll = both })
   start()
   local job, seen = m.current(), {}
-  local release, settle = job.release, m.on_settle
+  local release, listeners = job.release, m.on_scroll_end
+  m.on_scroll_end = {}
   job.release = function()
     release()
     error('release')
   end
-  job.stopped = function()
+  m.on_scroll_end.indent = function()
     seen.stopped = true
   end
-  m.on_settle = function()
+  m.on_scroll_end.illuminate = function()
     seen.settled = true
   end
   local ok, err = pcall(m.cancel)
-  m.on_settle = settle
+  m.on_scroll_end = listeners
   eq(ok, false)
   assert(err:find('release'))
   eq(seen, { stopped = true, settled = true })

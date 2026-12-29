@@ -7,17 +7,17 @@ function M.ignored(w, opts)
     or opts.ignore.filetype[vim.bo[b].filetype]
     or opts.ignore.buftype[vim.bo[b].buftype]
 end
-function M.signature()
-  return vim.o.columns .. ':' .. vim.o.lines .. ':' .. vim.json.encode(vim.fn.winlayout())
+function M.signature(tree)
+  return vim.o.columns .. ':' .. vim.o.lines .. ':' .. vim.json.encode(tree or vim.fn.winlayout())
 end
 function M.snapshot(opts)
+  local tree = vim.fn.winlayout()
   local s = {
-    tree = vim.fn.winlayout(),
-    signature = M.signature(),
+    tree = tree,
+    signature = M.signature(tree),
     sizes = {},
     fixed = {},
     bar = {},
-    pos = {},
     min = { w = vim.o.winminwidth, h = vim.o.winminheight },
   }
   local function visit(node)
@@ -30,7 +30,6 @@ function M.snapshot(opts)
     local w = node[2]
     local skip = M.ignored(w, opts)
     s.sizes[w] = { w = a.nvim_win_get_width(w), h = vim.fn.winheight(w) }
-    s.pos[w] = a.nvim_win_get_position(w)
     s.bar[w] = vim.fn.getwininfo(w)[1].winbar
     s.fixed[w] = { w = skip or vim.wo[w].winfixwidth, h = skip or vim.wo[w].winfixheight }
   end
@@ -69,14 +68,14 @@ local function measure(node, s, axis, focus, want)
   for _, child in ipairs(id) do
     local c = measure(child, s, axis, focus, want)
     table.insert(n.children, c)
-    for _, k in ipairs({ 'size', 'min', 'max' }) do
-      if divides then
-        n[k] = n[k] + c[k]
-      elseif k == 'max' then
-        n.max = math.min(n.max, c.max)
-      else
-        n[k] = math.max(n[k], c[k])
-      end
+    if divides then
+      n.size = n.size + c.size
+      n.min = n.min + c.min
+      n.max = n.max + c.max
+    else
+      n.size = math.max(n.size, c.size)
+      n.min = math.max(n.min, c.min)
+      n.max = math.min(n.max, c.max)
     end
     if c.invalid or c.min > c.max then
       n.invalid = true
