@@ -1,7 +1,8 @@
 # decor.nvim
 
 Decor automatically widens the focused split, lets you toggle a maximized view,
-animates scrolling, and highlights references to the symbol under the cursor.
+animates scrolling, highlights references to the symbol under the cursor, and
+draws indent guides.
 You can use each feature on its own.
 
 **Requires Neovim 0.13+**. No external dependencies.
@@ -11,6 +12,8 @@ You can use each feature on its own.
 Decor is a combined fork of [windows.nvim](https://github.com/anuvyklack/windows.nvim)
 and [neoscroll.nvim](https://github.com/karb94/neoscroll.nvim). If you're
 switching from either plugin, [disable it and its mappings first](#migration).
+**Decor draws indent guides by default.** If you use indent-blankline.nvim,
+[disable one of the two](#migration) or you'll see both.
 
 ### lazy.nvim
 
@@ -97,13 +100,13 @@ require('decor').setup({
 })
 ```
 
-All three features accept these settings, except where noted:
+These settings work the same in every feature, except where noted:
 
 | Setting | Effect |
 | --- | --- |
 | `enable = false` | Disable the entire feature. |
 | `animation.enable = false` | Make movements instant (`windows` and `smooth_scroll` only). |
-| `keymaps = false` | Skip all mappings for this feature. |
+| `keymaps = false` | Skip all mappings for this feature (`indent` has none). |
 | `keymaps = { action = false }` | Leave one action unmapped. Replace `action` with a field from the tables above. |
 | `keymaps = { action = '<leader>x' }` | Replace one default mapping. |
 
@@ -158,6 +161,33 @@ require('decor').setup({
       duration = { half_page = 250, page = 450, scroll = 100 },
     },
   },
+  indent = {
+    enable = true,
+    char = '▎',
+    tab_char = nil,
+    highlight = 'DecorIndent',
+    smart_cap = true,
+    repeat_linebreak = true,
+    whitespace = { highlight = 'DecorIndentWhitespace', remove_blankline_trail = true },
+    scope = {
+      enable = true,
+      char = nil,
+      highlight = 'DecorIndentScope',
+      injected_languages = true,
+      include = { node_type = {} },
+      exclude = {
+        language = {},
+        node_type = { ['*'] = { 'source_file', 'program' }, lua = { 'chunk' }, python = { 'module' } },
+      },
+    },
+    ignore = {
+      filetype = {
+        'lspinfo', 'packer', 'checkhealth', 'help', 'man', 'gitcommit',
+        'TelescopePrompt', 'TelescopeResults', '',
+      },
+      buftype = { 'terminal', 'nofile', 'quickfix', 'prompt' },
+    },
+  },
 })
 ```
 
@@ -180,6 +210,73 @@ the corresponding `LspReference*` groups by default.
 Call `require('decor.illuminate').toggle()` to turn highlighting and reference
 actions off or on until the next setup. To disable them altogether, use
 `illuminate = { enable = false }`.
+
+### Indent guides
+
+Guides follow `'shiftwidth'`, `'tabstop'` and `'vartabstop'`, and continue
+through blank lines, wrapped lines with `'breakindent'`, and horizontally
+scrolled windows. They are drawn on screen only and never change the buffer.
+
+```lua
+require('decor').setup({
+  indent = {
+    char = { '│', '┊' },
+    highlight = { 'Comment', 'NonText' },
+    ignore = { filetype = { 'markdown', help = false } },
+  },
+})
+```
+
+| `indent` option | Effect |
+| --- | --- |
+| `char`, `tab_char` | Guide on spaces and tabs: a string, or a list cycled by level. Each must fit one cell; `''` hides the guide. Without `tab_char`, tabs use `'listchars'` if `'list'` is set, then `char`. |
+| `highlight`, `whitespace.highlight` | Highlight groups for guides and the space between them, as a name or a list cycled by level. |
+| `smart_cap` | Leave out guides inside alignment that goes deeper than the code around it. |
+| `repeat_linebreak` | Repeat guides on wrapped lines. Needs `'breakindent'` without `sbr`, `column` or a negative `shift`. |
+| `whitespace.remove_blankline_trail` | End blank lines at their last guide. |
+| `ignore` | Filetypes and buftypes without guides. |
+
+**`ignore` lists add to the defaults.** Set an entry to `false` to remove it, as
+with `help` above. The empty filetype is ignored by default; use
+`[''] = false` to show guides in buffers without one.
+
+`DecorIndent`, `DecorIndentWhitespace` and `DecorIndentScope` use `IblIndent`,
+`IblWhitespace` and `IblScope` if those exist. Otherwise they follow
+`Whitespace` and `LineNr` in your colorscheme. Define them yourself to override.
+
+With `'list'` set, other cells keep their `'listchars'` characters. Closed folds
+show guides only when `'foldtext'` is empty. C and C++ preprocessor lines have
+none.
+
+### Indent scope
+
+Decor highlights the guide of the innermost function, loop or other block
+around the cursor, separately in each window. **This needs a treesitter parser
+for the language.** Without one, you still get plain guides.
+
+```lua
+require('decor').setup({
+  indent = {
+    scope = {
+      char = '┃',
+      highlight = { 'Function', 'Label' },
+      include = { node_type = { lua = { 'table_constructor' } } },
+      exclude = { language = { 'markdown' }, node_type = { lua = { 'if_statement' } } },
+    },
+  },
+})
+```
+
+- `scope.char` replaces the guide character; `scope.highlight` accepts a list
+  selected by the scope's level.
+- `scope.include.node_type` and `scope.exclude.node_type` change which syntax
+  nodes count, per language or for all with `['*']`. Run `:InspectTree` to find
+  their names. Like `ignore`, they add to the defaults.
+- `scope.injected_languages = false` ignores languages embedded in others.
+- `scope.enable = false` keeps plain guides only.
+
+On the first line of a nested block, the block around it stays highlighted
+until the cursor moves inside.
 
 ### Automatic split width
 
@@ -233,10 +330,43 @@ require('decor').setup({
 requires a UI that supports transparent cursor highlights. The two events
 shown are the only ones Decor can suppress. Suppressed events aren't replayed,
 so other plugins' decorations may stay stale until the next movement.
-Decor keeps its own reference highlights steady during the animation and
-refreshes them after scrolling stops, even when both events are suppressed.
+Decor's own decorations are unaffected: indent guides stay current throughout,
+and reference highlights and the indent scope update once scrolling stops.
 
 ## Migration
+
+**From indent-blankline.nvim:** Disable it first, for example with
+`enabled = false` in its lazy.nvim spec, or guides appear twice. Then translate
+your options and restart Neovim. A typical configuration becomes:
+
+```lua
+-- Before: require('ibl').setup({
+--   indent = { char = '│' },
+--   scope = { show_start = false, show_end = false },
+--   exclude = { filetypes = { 'dashboard' } },
+-- })
+require('decor').setup({
+  indent = {
+    char = '│',
+    ignore = { filetype = { 'dashboard' } },
+  },
+})
+```
+
+| indent-blankline.nvim | `indent` option |
+| --- | --- |
+| `enabled`, `scope.enabled` | `enable`, `scope.enable` |
+| `indent.char`, `indent.tab_char`, `indent.highlight` | `char`, `tab_char`, `highlight` |
+| `indent.smart_indent_cap`, `indent.repeat_linebreak` | `smart_cap`, `repeat_linebreak` |
+| `whitespace.*` | `whitespace.*` |
+| `scope.char`, `scope.highlight`, `scope.injected_languages` | the same names in `scope` |
+| `scope.include`, `scope.exclude` | the same names in `scope` |
+| `exclude.filetypes`, `exclude.buftypes` | `ignore.filetype`, `ignore.buftype` |
+| `scope.show_start`, `scope.show_end`, `scope.show_exact_scope` | None: Decor doesn't underline scopes |
+| `debounce`, `viewport_buffer`, `priority`, hooks, per-buffer setup, `:IBL*` commands | None |
+
+Your `Ibl*` highlight groups keep working. To roll back, set
+`indent = { enable = false }`, enable indent-blankline.nvim and restart.
 
 **From vim-illuminate:** Disable vim-illuminate and its mappings first to avoid
 duplicate requests and highlights. Move `delay` and `under_cursor` into
@@ -264,6 +394,8 @@ Decor, restore the previous plugins, dependencies, and mappings, then restart.
 Start with [setup and mappings](lua/decor/init.lua) or
 [defaults and validation](lua/decor/config.lua). The [window](lua/decor/windows/)
 and [scroll](lua/decor/scroll/) modules share the [animation timer](lua/decor/animate.lua).
+[Indent guides](lua/decor/indent/init.lua) are drawn during redraw from a cached
+[layout](lua/decor/indent/layout.lua) and an asynchronous [scope](lua/decor/indent/scope.lua) lookup.
 
 Run the dependency-free test suite from the repository root:
 
@@ -286,4 +418,7 @@ Thanks to [anuvyklack](https://github.com/anuvyklack) and the contributors to
 resizing and maximization logic, and to [karb94](https://github.com/karb94)
 and the contributors to [neoscroll.nvim](https://github.com/karb94/neoscroll.nvim)
 for smooth scrolling. Reference highlighting and navigation are inspired by
-[RRethy/vim-illuminate](https://github.com/RRethy/vim-illuminate).
+[RRethy/vim-illuminate](https://github.com/RRethy/vim-illuminate). Indent guides
+follow the look of [indent-blankline.nvim](https://github.com/lukas-reineke/indent-blankline.nvim)
+by [Lukas Reineke](https://github.com/lukas-reineke) and adapt its scope language
+table under the [MIT licence](LICENSE-indent-blankline).

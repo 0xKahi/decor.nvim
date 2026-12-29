@@ -110,6 +110,13 @@ function M.move(key, count)
     acquire = function(owner)
       require('decor.scroll.display').acquire(owner, options)
     end,
+    -- Cursor events may have been ignored on the way here.
+    stopped = function()
+      local indent = package.loaded['decor.indent']
+      if indent then
+        indent.request(win)
+      end
+    end,
     key = key,
     from = from,
     offset = 0,

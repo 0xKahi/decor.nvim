@@ -168,3 +168,25 @@ test('instant paths never acquire', function()
   display.acquire = acquire
   eq(n, 0)
 end)
+
+test('a failing release still notifies decorations', function()
+  p.setup({ smooth_scroll = both })
+  start()
+  local job, seen = m.current(), {}
+  local release, settle = job.release, m.on_settle
+  job.release = function()
+    release()
+    error('release')
+  end
+  job.stopped = function()
+    seen.stopped = true
+  end
+  m.on_settle = function()
+    seen.settled = true
+  end
+  local ok, err = pcall(m.cancel)
+  m.on_settle = settle
+  eq(ok, false)
+  assert(err:find('release'))
+  eq(seen, { stopped = true, settled = true })
+end)
