@@ -615,7 +615,7 @@ function M.setup(options, group)
   end)
   on('OptionSet', function()
     invalidate()
-    redraw({ valid = false })
+    redraw({ valid = false, flush = false })
   end, {
     'shiftwidth',
     'tabstop',
@@ -642,7 +642,7 @@ function M.setup(options, group)
         M.request(win)
       end
     end
-    redraw({ buf = e.buf, valid = false })
+    redraw({ buf = e.buf, valid = false, flush = false })
   end)
   if config.scope.enable then
     on({ 'CursorMoved', 'CursorMovedI', 'WinEnter', 'BufWinEnter' }, function()

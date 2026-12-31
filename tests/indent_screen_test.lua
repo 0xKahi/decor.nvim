@@ -29,6 +29,35 @@ test('the screen helper reports wrong cells and cleans up', function()
   end
 end)
 
+screen('float setup invalidates guides without flushing intermediate frames', function(t)
+  local requests = t.lua([[
+    setup({ scope = { enable = false } })
+    local a = vim.api
+    local buf = a.nvim_create_buf(false, true)
+    local win = a.nvim_open_win(buf, false, { relative = 'cursor', row = 1, col = 0, width = 8, height = 1 })
+    local redraw, requests = a.nvim__redraw, {}
+    a.nvim__redraw = function(opts)
+      requests[#requests + 1] = opts
+      return redraw(opts)
+    end
+    local ok, err = pcall(function()
+      vim.wo[win].wrap = false
+      vim.wo[win].foldenable = false
+      vim.bo[buf].filetype = 'completion'
+      a.nvim_win_set_config(win, { relative = 'editor', row = 3, col = 5 })
+    end)
+    a.nvim__redraw = redraw
+    a.nvim_win_close(win, true)
+    assert(ok, err)
+    return { buf, requests }
+  ]])
+  eq(requests[2], {
+    { valid = false, flush = false },
+    { valid = false, flush = false },
+    { buf = requests[1], valid = false, flush = false },
+  })
+end)
+
 screen('guides leave the buffer alone', function(t)
   t.lua('setup()')
   t.buf(code)
@@ -357,6 +386,20 @@ screen('rows that depend on an edit', function(t)
   t.lua('_G.before = redraws')
   vim.wait(100)
   eq(t.lua('return redraws - before'), 0)
+end)
+
+screen('visible non-current guides update without further input', function(t)
+  t.lua('setup({ smart_cap = false, scope = { enable = false } })')
+  t.buf({ 'a', '        b' })
+  t.lua([[_G.buf = vim.api.nvim_get_current_buf()
+    vim.cmd('rightbelow vnew')]])
+  t.cells({ 'a', '▎ ▎ ▎ ▎ b' }, 1, 9)
+  t.lua('vim.bo[buf].shiftwidth = 4')
+  t.cells({ 'a', '▎   ▎   b' }, 1, 9)
+  t.lua('vim.bo[buf].filetype = "help"')
+  t.cells({ 'a', '        b' }, 1, 9)
+  t.lua('vim.bo[buf].filetype = "text"')
+  t.cells({ 'a', '▎   ▎   b' }, 1, 9)
 end)
 
 screen('edits outside the current window', function(t)
